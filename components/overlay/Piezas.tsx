@@ -40,7 +40,7 @@ export function Chat({
                 <span key={i}>{p.v}</span>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={i} className="chat-emote" src={EMOTE_URL(p.id)} alt={p.nombre} />
+                <img key={i} className="chat-emote" src={p.url ?? EMOTE_URL(p.id)} alt={p.nombre} />
               ),
             )}
           </div>

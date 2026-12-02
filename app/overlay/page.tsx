@@ -12,7 +12,7 @@ export default function IndiceOverlay() {
         <p className="mt-6 max-w-2xl text-sm leading-relaxed text-tenue">
           En OBS: Fuente → Navegador, ancho 1920, alto 1080. Pega el enlace de la escena y deja marcado «Controlar audio
           desde OBS» para escuchar las alertas. Añade <code className="text-plata">?demo=1</code> para ver chat y alertas de
-          prueba mientras acomodas las cámaras.
+          prueba mientras acomodas las cámaras. El chat y las alertas en vivo llegan desde Streamer.bot abierto en el mismo PC.
         </p>
         <ul className="mt-10 divide-y divide-dashed divide-acero border-y border-dashed border-acero">
           {ESCENAS.map((e) => (
@@ -49,8 +49,7 @@ export default function IndiceOverlay() {
         <p className="mt-10 text-xs leading-relaxed text-tenue">
           Opciones del enlace: <code className="text-plata">tema=</code> texto de la barra · <code className="text-plata">min=5</code> o{" "}
           <code className="text-plata">hasta=20:30</code> para la cuenta de Enhebrando · <code className="text-plata">chat=0</code> ·{" "}
-          <code className="text-plata">alertas=0</code> · <code className="text-plata">sonido=0</code> · <code className="text-plata">k=</code> clave del
-          overlay (chat y alertas en vivo).
+          <code className="text-plata">alertas=0</code> · <code className="text-plata">sonido=0</code> · <code className="text-plata">sb=</code> dirección de Streamer.bot (por defecto 127.0.0.1:8080).
         </p>
         <Firma className="mt-12 block text-xs text-tenue" />
       </div>

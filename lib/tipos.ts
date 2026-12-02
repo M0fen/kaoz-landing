@@ -1,4 +1,4 @@
-export type Parte = { t: "texto"; v: string } | { t: "emote"; id: string; nombre: string };
+export type Parte = { t: "texto"; v: string } | { t: "emote"; id: string; nombre: string; url?: string };
 
 export type Mensaje = {
   id: string;

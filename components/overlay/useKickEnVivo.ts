@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { conectarKick, type EstadoSocket } from "@/lib/kick-socket";
 import { socketDisponible } from "@/lib/config";
 import { escucharKickOficial, realtimeDisponible } from "@/lib/realtime";
+import { conectarStreamerbot } from "@/lib/streamerbot";
 import { partir, type Alerta, type Mensaje, type TipoAlerta } from "@/lib/tipos";
 
 const CLAVE_APOYOS = "doble-eme:apoyos";
@@ -33,9 +34,17 @@ export function leerApoyos(horas = 12): Apoyo[] {
   }
 }
 
-type Opciones = { demo?: boolean; clave?: string; debug?: boolean; maxMensajes?: number };
+type Opciones = {
+  demo?: boolean;
+  clave?: string;
+  debug?: boolean;
+  maxMensajes?: number;
+  /** Streamer.bot: "127.0.0.1:8080" por defecto; "0" lo apaga */
+  sb?: string;
+  sbClave?: string;
+};
 
-export function useKickEnVivo({ demo = false, clave = "", debug = false, maxMensajes = 14 }: Opciones) {
+export function useKickEnVivo({ demo = false, clave = "", debug = false, maxMensajes = 14, sb = "127.0.0.1:8080", sbClave = "" }: Opciones) {
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [cola, setCola] = useState<Alerta[]>([]);
   const [estado, setEstado] = useState<EstadoSocket>("conectando");
@@ -57,9 +66,15 @@ export function useKickEnVivo({ demo = false, clave = "", debug = false, maxMens
     if (demo) return iniciarDemo(agregarMensaje, agregarAlerta, setEstado);
 
     const oficial = Boolean(clave) && realtimeDisponible();
+    const quitarUsuario = (usuario: string) => setMensajes((lista) => lista.filter((m) => m.usuario !== usuario));
+    // Fuente principal y gratuita: Streamer.bot en el mismo PC de OBS
+    const cerrarSB =
+      !oficial && sb !== "0"
+        ? conectarStreamerbot(sb, sbClave, { onMensaje: agregarMensaje, onAlerta: agregarAlerta, onQuitarUsuario: quitarUsuario, debug })
+        : null;
     // Respaldo no oficial: solo si hay llave del socket y no está la API oficial
     const cerrarSocket =
-      !oficial && socketDisponible()
+      !oficial && !cerrarSB && socketDisponible()
         ? conectarKick({
             onMensaje: agregarMensaje,
             onBorrado: (id) => setMensajes((lista) => lista.filter((m) => m.id !== id)),
@@ -76,15 +91,15 @@ export function useKickEnVivo({ demo = false, clave = "", debug = false, maxMens
         if (activo) cerrarOficial = cerrar;
         else cerrar?.();
       });
-    } else if (debug) {
-      console.info("[overlay] sin API oficial: agrega ?k=CLAVE y configura Supabase (ver README)");
     }
+
     return () => {
       activo = false;
+      cerrarSB?.();
       cerrarSocket?.();
       cerrarOficial?.();
     };
-  }, [demo, clave, debug, agregarMensaje, agregarAlerta]);
+  }, [demo, clave, debug, sb, sbClave, agregarMensaje, agregarAlerta]);
 
   return { mensajes, cola, quitarAlerta, estado };
 }

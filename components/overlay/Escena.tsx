@@ -21,7 +21,13 @@ export default function Escena({ escena }: { escena: EscenaSlug }) {
     minutos: Number(p.get("min") ?? 5) || 5,
     hasta: p.get("hasta") ?? undefined,
   };
-  const { mensajes, cola, quitarAlerta } = useKickEnVivo({ demo, clave: opciones.clave, debug: p.get("debug") === "1" });
+  const { mensajes, cola, quitarAlerta } = useKickEnVivo({
+    demo,
+    clave: opciones.clave,
+    debug: p.get("debug") === "1",
+    sb: p.get("sb") ?? "127.0.0.1:8080",
+    sbClave: p.get("sbclave") ?? "",
+  });
 
   // OBS: al volver a mostrar la fuente, se repiten las animaciones de entrada
   const [vuelta, setVuelta] = useState(0);
