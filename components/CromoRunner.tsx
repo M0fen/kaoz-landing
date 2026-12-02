@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react/jsx-no-comment-textnodes, react-hooks/refs, react/display-name, @typescript-eslint/no-unused-expressions, @typescript-eslint/no-unused-vars -- juego heredado de la landing de Cromo */
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import * as Tone from "tone";

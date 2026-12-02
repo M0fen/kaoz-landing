@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Doble Eme · hub y overlay de Kick
 
-## Getting Started
+Sitio de Doble Eme (Kick en vivo, la colección Cromo, encargos y redes) y overlay para OBS. Next.js 16, Vercel.
 
-First, run the development server:
+## Overlay en OBS
+
+Cada escena es una **Fuente → Navegador** de **1920 × 1080**. Marca «Controlar audio desde OBS» para escuchar las alertas.
+
+| Escena | Enlace | Cámaras (posición en OBS) |
+|---|---|---|
+| Enhebrando (empezamos pronto) | `/overlay/enhebrando?min=5` | — |
+| Taller (diseño y confección) | `/overlay/taller` | Mesa: 48,48 · 1344×756 — Cara: 1424,48 · 448×252 |
+| Probador (charla) | `/overlay/probador` | Cara: 48,48 · 1344×756 |
+| Partida (juego) | `/overlay/partida` | Juego a pantalla completa debajo — Cara: 1440,780 · 448×252 |
+| Cambio de hilo (pausa) | `/overlay/cambio-de-hilo` | — |
+| Remate (cierre) | `/overlay/remate` | — |
+
+Las cámaras van **debajo** de la fuente del overlay. Sueltos: `/overlay/chat` (448×700) y `/overlay/alertas` (1920×1080). Índice con enlaces: `/overlay`.
+
+Opciones: `?demo=1` (chat y alertas de prueba) · `tema=Texto` · `min=5` o `hasta=20:30` · `chat=0` · `alertas=0` · `sonido=0` · `k=CLAVE` (alertas por la API oficial).
+
+## Cómo llegan chat y alertas
+
+- **Chat:** socket público de Kick (el mismo del chat de kick.com). No necesita configuración.
+- **Alertas sin configurar:** suscripciones, regalos, raids y seguidores salen del mismo socket.
+- **Alertas oficiales (recomendado):** API pública de Kick → `/api/kick/webhook` (firma RSA verificada) → Supabase Realtime → overlay. Se activan al poner `?k=OVERLAY_KEY` en los enlaces de OBS.
+
+### Activar la API oficial (una vez)
+
+1. Crear una app en kick.com/settings/developer. Activar webhooks con la URL `https://TU-DOMINIO/api/kick/webhook`.
+2. Crear un proyecto de Supabase y copiar la URL, la publishable key y la secret key.
+3. En Vercel, variables de `.env.example`. Redesplegar.
+4. Abrir `https://TU-DOMINIO/api/kick/setup?clave=OVERLAY_KEY&accion=suscribir` para suscribir los eventos del canal.
+
+La pastilla «En vivo» del sitio usa `/api/kick/status` (token de app, sin login de Doble Eme).
+
+## Desarrollo
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

@@ -1,66 +1,50 @@
-import type { Metadata } from "next";
-import { Bebas_Neue, Space_Mono, Syne, UnifrakturMaguntia, Noto_Sans_JP, Orbitron } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
+import { SITIO_URL } from "@/lib/config";
 import "./globals.css";
 
-const bebasNeue = Bebas_Neue({
-  subsets: ["latin"],
-  variable: "--font-bebas-neue",
-  weight: ["400"],
+const display = localFont({
+  src: "./fonts/DobleEmeDisplay-wght.woff2",
+  variable: "--fuente-display",
+  weight: "100 900",
+  display: "swap",
 });
-
-const spaceMono = Space_Mono({
-  subsets: ["latin"],
-  variable: "--font-space-mono",
-  weight: ["400", "700"],
+const mono = localFont({
+  src: [
+    { path: "./fonts/SpaceMono-Regular.woff2", weight: "400" },
+    { path: "./fonts/SpaceMono-Bold.woff2", weight: "700" },
+  ],
+  variable: "--fuente-mono",
+  display: "swap",
 });
-
-const syne = Syne({
-  subsets: ["latin"],
-  variable: "--font-syne",
-  weight: ["400", "700", "800"],
-});
-
-const unifraktur = UnifrakturMaguntia({
-  subsets: ["latin"],
-  variable: "--font-unifraktur",
-  weight: ["400"],
-});
-
-const notoSansJP = Noto_Sans_JP({
-  subsets: ["latin"],
-  variable: "--font-noto-jp",
-  weight: ["400", "700"],
-});
-
-const orbitron = Orbitron({
-  subsets: ["latin"],
-  variable: "--font-orbitron",
-  weight: ["400", "700", "900"],
+const jp = localFont({
+  src: "./fonts/NotoSansJP-firma.woff2",
+  variable: "--fuente-jp",
+  weight: "500",
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
-  title: "KAOZ | CROMO COLLECTION",
-  description: "// HECHO POR ARTISTAS // PARA ARTISTAS // Acceso a la terminal visual y sonora.",
+  metadataBase: new URL(SITIO_URL),
+  title: { default: "Doble Eme — taller en vivo", template: "%s · Doble Eme" },
+  description: "Diseño, confección, charla y juego en vivo desde el taller de Doble Eme. Kick, la colección Cromo y piezas a la medida.",
   openGraph: {
-    title: "KAOZ | CROMO COLLECTION",
-    description: "// HECHO POR ARTISTAS // PARA ARTISTAS // Acceso a la terminal visual y sonora.",
+    title: "Doble Eme — taller en vivo",
+    description: "Diseño, confección, charla y juego en vivo. Kick, la colección Cromo y piezas a la medida.",
+    locale: "es_CO",
     type: "website",
-    images: [{ url: "/portadagaleria.jpg" }],
+    siteName: "Doble Eme",
   },
+  twitter: { card: "summary_large_image" },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = { themeColor: "#050505" };
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${bebasNeue.variable} ${spaceMono.variable} ${syne.variable} ${unifraktur.variable} ${notoSansJP.variable} ${orbitron.variable} antialiased bg-black text-silver selection:bg-brand-red selection:text-white overflow-x-hidden`}
-      >
-        {children}
-      </body>
+    <html lang="es" className={`${display.variable} ${mono.variable} ${jp.variable}`}>
+      <body className="bg-negro text-plata font-mono antialiased">{children}</body>
     </html>
   );
 }
