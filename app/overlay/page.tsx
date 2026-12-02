@@ -49,8 +49,8 @@ export default function IndiceOverlay() {
         <p className="mt-10 text-xs leading-relaxed text-tenue">
           Opciones del enlace: <code className="text-plata">tema=</code> texto de la barra · <code className="text-plata">min=5</code> o{" "}
           <code className="text-plata">hasta=20:30</code> para la cuenta de Enhebrando · <code className="text-plata">chat=0</code> ·{" "}
-          <code className="text-plata">alertas=0</code> · <code className="text-plata">sonido=0</code> · <code className="text-plata">k=</code> clave de
-          alertas oficiales.
+          <code className="text-plata">alertas=0</code> · <code className="text-plata">sonido=0</code> · <code className="text-plata">k=</code> clave del
+          overlay (chat y alertas en vivo).
         </p>
         <Firma className="mt-12 block text-xs text-tenue" />
       </div>

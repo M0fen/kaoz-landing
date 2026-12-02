@@ -1,4 +1,4 @@
-import { alertaDesdeWebhook, emitirAlerta, firmaValida } from "@/lib/kick-server";
+import { alertaDesdeWebhook, emitir, firmaValida, mensajeDesdeWebhook } from "@/lib/kick-server";
 
 // Kick envía aquí los eventos suscritos (ver /api/kick/setup).
 export async function POST(req: Request) {
@@ -19,7 +19,12 @@ export async function POST(req: Request) {
     return new Response("cuerpo inválido", { status: 400 });
   }
 
-  const alerta = alertaDesdeWebhook(tipo, datos, id);
-  if (alerta) await emitirAlerta(alerta);
+  if (tipo === "chat.message.sent") {
+    const mensaje = mensajeDesdeWebhook(datos, id);
+    if (mensaje) await emitir("mensaje", mensaje);
+  } else {
+    const alerta = alertaDesdeWebhook(tipo, datos, id);
+    if (alerta) await emitir("alerta", alerta);
+  }
   return Response.json({ ok: true });
 }

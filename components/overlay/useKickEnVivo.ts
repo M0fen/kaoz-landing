@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { conectarKick, type EstadoSocket } from "@/lib/kick-socket";
-import { escucharAlertasOficiales, realtimeDisponible } from "@/lib/realtime";
+import { socketDisponible } from "@/lib/config";
+import { escucharKickOficial, realtimeDisponible } from "@/lib/realtime";
 import { partir, type Alerta, type Mensaje, type TipoAlerta } from "@/lib/tipos";
 
 const CLAVE_APOYOS = "doble-eme:apoyos";
@@ -56,26 +57,31 @@ export function useKickEnVivo({ demo = false, clave = "", debug = false, maxMens
     if (demo) return iniciarDemo(agregarMensaje, agregarAlerta, setEstado);
 
     const oficial = Boolean(clave) && realtimeDisponible();
-    const cerrarSocket = conectarKick({
-      onMensaje: agregarMensaje,
-      onBorrado: (id) => setMensajes((lista) => lista.filter((m) => m.id !== id)),
-      // con la API oficial activa, las alertas llegan solo por ahí (sin duplicados)
-      onAlerta: oficial ? undefined : agregarAlerta,
-      onEstado: setEstado,
-      debug,
-    });
+    // Respaldo no oficial: solo si hay llave del socket y no está la API oficial
+    const cerrarSocket =
+      !oficial && socketDisponible()
+        ? conectarKick({
+            onMensaje: agregarMensaje,
+            onBorrado: (id) => setMensajes((lista) => lista.filter((m) => m.id !== id)),
+            onAlerta: agregarAlerta,
+            onEstado: setEstado,
+            debug,
+          })
+        : null;
 
     let activo = true;
     let cerrarOficial: (() => void) | null = null;
     if (oficial) {
-      escucharAlertasOficiales(clave, agregarAlerta).then((cerrar) => {
+      escucharKickOficial(clave, agregarAlerta, agregarMensaje).then((cerrar) => {
         if (activo) cerrarOficial = cerrar;
         else cerrar?.();
       });
+    } else if (debug) {
+      console.info("[overlay] sin API oficial: agrega ?k=CLAVE y configura Supabase (ver README)");
     }
     return () => {
       activo = false;
-      cerrarSocket();
+      cerrarSocket?.();
       cerrarOficial?.();
     };
   }, [demo, clave, debug, agregarMensaje, agregarAlerta]);

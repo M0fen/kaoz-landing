@@ -1,12 +1,13 @@
 // Solo servidor: API oficial de Kick (token de app, estado del canal, firma de webhooks).
 import { createVerify } from "node:crypto";
 import { KICK } from "./config";
-import type { Alerta } from "./tipos";
+import { partir, type Alerta, type Mensaje } from "./tipos";
 
 const ID = "https://id.kick.com";
 const API = "https://api.kick.com/public/v1";
 
 export const EVENTOS_KICK = [
+  "chat.message.sent",
   "channel.followed",
   "channel.subscription.new",
   "channel.subscription.renewal",
@@ -133,8 +134,22 @@ export function alertaDesdeWebhook(tipo: string, d: any, id: string): Alerta | n
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-/** Envía la alerta al canal de Supabase Realtime que escucha el overlay. */
-export async function emitirAlerta(alerta: Alerta): Promise<boolean> {
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export function mensajeDesdeWebhook(d: any, id: string): Mensaje | null {
+  if (!d?.content || !d?.sender?.username) return null;
+  return {
+    id: String(d.message_id ?? id),
+    usuario: d.sender.username,
+    color: d.sender.identity?.username_color || undefined,
+    insignias: (d.sender.identity?.badges ?? []).map((b: any) => String(b.type)),
+    partes: partir(String(d.content)),
+    ts: Date.now(),
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** Envía un evento ("alerta" o "mensaje") al canal de Supabase Realtime que escucha el overlay. */
+export async function emitir(evento: "alerta" | "mensaje", payload: Alerta | Mensaje): Promise<boolean> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const llaveServidor = process.env.SUPABASE_SECRET_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const clave = process.env.OVERLAY_KEY;
@@ -144,7 +159,7 @@ export async function emitirAlerta(alerta: Alerta): Promise<boolean> {
   const r = await fetch(`${url}/realtime/v1/api/broadcast`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ messages: [{ topic: `doble-eme-alertas-${clave}`, event: "alerta", payload: alerta }] }),
+    body: JSON.stringify({ messages: [{ topic: `doble-eme-alertas-${clave}`, event: evento, payload }] }),
   });
   return r.ok;
 }

@@ -26,8 +26,13 @@ export const SITIO_URL =
     ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
     : "https://kaoz-landing.vercel.app");
 
-// Socket público de Kick (el mismo que usa kick.com para su chat). No es API oficial.
-export const PUSHER = { key: "32cbd69e4b950bf97679", cluster: "us2" } as const;
+// Socket público de Kick (no oficial). Kick cambió su configuración en 2026: queda apagado
+// salvo que se definan estas variables. El camino principal es la API oficial (webhooks).
+export const PUSHER = {
+  key: process.env.NEXT_PUBLIC_KICK_PUSHER_KEY ?? "",
+  cluster: process.env.NEXT_PUBLIC_KICK_PUSHER_CLUSTER ?? "",
+};
+export const socketDisponible = () => Boolean(PUSHER.key && PUSHER.cluster);
 
 export const EMOTE_URL = (id: string) => `https://files.kick.com/emotes/${id}/fullsize`;
 

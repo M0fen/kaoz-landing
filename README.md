@@ -21,9 +21,9 @@ Opciones: `?demo=1` (chat y alertas de prueba) · `tema=Texto` · `min=5` o `has
 
 ## Cómo llegan chat y alertas
 
-- **Chat:** socket público de Kick (el mismo del chat de kick.com). No necesita configuración.
-- **Alertas sin configurar:** suscripciones, regalos, raids y seguidores salen del mismo socket.
-- **Alertas oficiales (recomendado):** API pública de Kick → `/api/kick/webhook` (firma RSA verificada) → Supabase Realtime → overlay. Se activan al poner `?k=OVERLAY_KEY` en los enlaces de OBS.
+API pública de Kick → `/api/kick/webhook` (firma RSA verificada) → Supabase Realtime → overlay. Chat (`chat.message.sent`), seguidores, suscripciones, regalos y KICKs llegan por ahí. Se activa al poner `?k=OVERLAY_KEY` en los enlaces de OBS. Sin eso, el overlay solo muestra el modo `?demo=1`.
+
+El socket no oficial de Kick dejó de aceptar la llave conocida en 2026. Queda como respaldo opcional con `NEXT_PUBLIC_KICK_PUSHER_KEY` y `NEXT_PUBLIC_KICK_PUSHER_CLUSTER`.
 
 ### Activar la API oficial (una vez)
 
