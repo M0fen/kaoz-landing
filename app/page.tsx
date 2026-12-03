@@ -209,8 +209,8 @@ function Cromo({ looks }: { looks: Foto[] }) {
             <Image
               src="/cromo/cromo-lettering.webp"
               alt="Cromo"
-              width={640}
-              height={640}
+              width={1400}
+              height={1400}
               sizes="(min-width: 768px) 460px, 80vw"
               className="-mb-6 -ml-[6%] w-[min(86vw,460px)] mix-blend-lighten md:-mb-10"
             />
