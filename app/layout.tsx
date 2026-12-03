@@ -43,6 +43,7 @@ const jp = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITIO_URL),
+  alternates: { canonical: "/" },
   title: { default: "Doble Eme — taller en vivo", template: "%s · Doble Eme" },
   description: "Doble Eme, diseñadora de modas: diseña y cose en vivo en Kick, la colección Cromo y piezas a la medida.",
   openGraph: {

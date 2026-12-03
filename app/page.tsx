@@ -1,9 +1,12 @@
 import type { CSSProperties } from "react";
 import Image from "next/image";
-import { KICK, REDES } from "@/lib/config";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
+import { HORARIO, KICK, REDES, SITIO_URL } from "@/lib/config";
 import { Fragment } from "react";
 import { ALIADOS, CLIPS, ENCARGO, LOOKS, NOCHE, NOCHE_FILA_1, PORTADA } from "@/lib/cromo";
 import { BotonRunner, EstadoTaller, MediaTaller, PastillaEnVivo } from "@/components/sitio/Interactivos";
+import { BotonFoto, Visor } from "@/components/sitio/Visor";
 
 const FORMATOS = [
   { nombre: "Taller", que: "Diseño y confección: de la idea al patrón y del patrón a la prenda." },
@@ -24,6 +27,15 @@ const externo = { target: "_blank", rel: "noopener noreferrer" } as const;
 const retardo = (ms: number) => ({ "--retardo": `${ms}ms` }) as CSSProperties;
 const mensajeEncargo = "Hola, Doble Eme. Quiero una pieza a la medida.";
 
+const datosEstructurados = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name: "Doble Eme",
+  jobTitle: "Diseñadora de modas",
+  url: SITIO_URL,
+  sameAs: [REDES.instagram.url, KICK.url],
+};
+
 export default function Home() {
   return (
     <>
@@ -38,6 +50,9 @@ export default function Home() {
         <Encargos />
       </main>
       <Pie />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(datosEstructurados) }} />
+      <Analytics />
+      <SpeedInsights />
     </>
   );
 }
@@ -123,6 +138,19 @@ function Taller() {
               </div>
             ))}
           </dl>
+          {HORARIO.length > 0 && (
+            <div className="mt-8">
+              <h3 className="text-[15px] font-semibold">Horario</h3>
+              <ul className="mt-2 space-y-1 text-[17px]">
+                {HORARIO.map((h) => (
+                  <li key={h.dia + h.hora}>
+                    {h.dia}, {h.hora}
+                    {h.que && <span>: {h.que}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <a href={KICK.url} {...externo} className="boton-oscuro mt-10">
             Seguir en Kick
           </a>
@@ -136,6 +164,7 @@ function Taller() {
 function Cromo() {
   return (
     <section id="cromo" className="scroll-mt-0 pb-20 pt-28 md:pb-28 md:pt-40" aria-labelledby="t-cromo">
+      <Visor grupos={{ looks: LOOKS, noche: NOCHE }}>
       <div className="mx-auto max-w-[1320px] px-5 md:px-10">
         <div className="grid items-end gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-12">
           <h2 id="t-cromo">
@@ -158,14 +187,16 @@ function Cromo() {
           {LOOKS.map((foto, i) => (
             <li key={foto.src} className={DISPOSICION[i].celda}>
               <figure>
-                <Image
-                  src={foto.src}
-                  alt={foto.alt}
-                  width={foto.w}
-                  height={foto.h}
-                  sizes={DISPOSICION[i].sizes}
-                  className={`h-auto w-full bg-[#111] object-cover ${DISPOSICION[i].recorte}`}
-                />
+                <BotonFoto grupo="looks" i={i}>
+                  <Image
+                    src={foto.src}
+                    alt={foto.alt}
+                    width={foto.w}
+                    height={foto.h}
+                    sizes={DISPOSICION[i].sizes}
+                    className={`h-auto w-full bg-[#111] object-cover ${DISPOSICION[i].recorte}`}
+                  />
+                </BotonFoto>
                 <figcaption className="mt-3 text-sm leading-snug text-humo">{foto.alt}</figcaption>
               </figure>
             </li>
@@ -184,14 +215,16 @@ function Cromo() {
             <Fragment key={foto.src}>
               {i === NOCHE_FILA_1 && <li aria-hidden="true" className="hidden h-0 basis-full md:-mb-1.5 md:block" />}
               <li className="mb-1.5 break-inside-avoid md:mb-0 md:[flex:var(--r)_1_0%]" style={{ "--r": foto.w / foto.h } as CSSProperties}>
-                <Image
-                  src={foto.src}
-                  alt={foto.alt}
-                  width={foto.w}
-                  height={foto.h}
-                  sizes="(min-width: 768px) 30vw, 50vw"
-                  className="h-auto w-full bg-[#111]"
-                />
+                <BotonFoto grupo="noche" i={i}>
+                  <Image
+                    src={foto.src}
+                    alt={foto.alt}
+                    width={foto.w}
+                    height={foto.h}
+                    sizes="(min-width: 768px) 30vw, 50vw"
+                    className="h-auto w-full bg-[#111]"
+                  />
+                </BotonFoto>
               </li>
             </Fragment>
           ))}
@@ -204,6 +237,7 @@ function Cromo() {
         </p>
         <BotonRunner />
       </div>
+      </Visor>
     </section>
   );
 }

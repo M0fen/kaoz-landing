@@ -129,6 +129,45 @@ html {
   }
 }
 
+/* Visor de fotos */
+dialog.visor {
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: #000;
+  color: var(--color-tiza);
+}
+dialog.visor::backdrop {
+  background: #000;
+}
+html:has(dialog.visor[open]) {
+  overflow: hidden;
+}
+.visor-area {
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.visor-foto {
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--r)));
+  height: min(100cqh, calc(100cqw / var(--r)));
+  view-transition-name: foto-abierta;
+}
+::view-transition-group(foto-abierta) {
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(foto-abierta),
+::view-transition-new(foto-abierta) {
+  height: 100%;
+  object-fit: cover;
+}
+
 @keyframes cortina {
   to { transform: scaleY(0); }
 }

@@ -46,3 +46,6 @@ export const ESCENAS = [
 ] as const;
 
 export type EscenaSlug = (typeof ESCENAS)[number]["slug"] | "chat" | "alertas";
+
+/** Horario fijo de directos. Vacío = no se muestra. Ej.: { dia: "Martes", hora: "7:00 p. m.", que: "Taller" } */
+export const HORARIO: { dia: string; hora: string; que?: string }[] = [];
