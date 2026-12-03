@@ -16,27 +16,13 @@ const texto = localFont({
   weight: "400 900",
   display: "swap",
 });
-// Overlay de Kick (se cargan solo donde se usan)
-const display = localFont({
-  src: "./fonts/DobleEmeDisplay-wght.woff2",
-  variable: "--fuente-display",
-  weight: "100 900",
-  display: "swap",
-  preload: false,
-});
+// Cromo Runner (se carga solo donde se usa)
 const mono = localFont({
   src: [
     { path: "./fonts/SpaceMono-Regular.woff2", weight: "400" },
     { path: "./fonts/SpaceMono-Bold.woff2", weight: "700" },
   ],
   variable: "--fuente-mono",
-  display: "swap",
-  preload: false,
-});
-const jp = localFont({
-  src: "./fonts/NotoSansJP-firma.woff2",
-  variable: "--fuente-jp",
-  weight: "500",
   display: "swap",
   preload: false,
 });
@@ -60,7 +46,7 @@ export const viewport: Viewport = { themeColor: "#000000" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es" className={`${gotica.variable} ${texto.variable} ${display.variable} ${mono.variable} ${jp.variable}`}>
+    <html lang="es" className={`${gotica.variable} ${texto.variable} ${mono.variable}`}>
       <body className="bg-noche font-texto text-tiza antialiased">{children}</body>
     </html>
   );

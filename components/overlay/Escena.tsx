@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { REDES, type EscenaSlug } from "@/lib/config";
-import { EnVivo, Etiqueta, Firma, LogoCromo, Pieza, Puntada } from "@/components/marca/Marca";
+import { KICK, REDES, type EscenaSlug } from "@/lib/config";
+import { LogoCromo } from "@/components/marca/Marca";
 import { leerApoyos, useKickEnVivo } from "./useKickEnVivo";
 import { Alertas, Chat, Cuenta } from "./Piezas";
 
@@ -40,13 +40,18 @@ export default function Escena({ escena }: { escena: EscenaSlug }) {
   }, []);
 
   const alertas = opciones.alertas ? (
-    <Alertas cola={cola} quitar={quitarAlerta} sonido={opciones.sonido} style={
+    <Alertas
+      cola={cola}
+      quitar={quitarAlerta}
+      sonido={opciones.sonido}
+      style={
         escena === "partida" || escena === "alertas"
           ? { left: 580, top: 40 }
           : escena === "taller" || escena === "probador"
             ? ALERTA_CENTRO_MESA
             : { left: 48, top: 48 }
-      } />
+      }
+    />
   ) : null;
 
   if (escena === "chat") {
@@ -75,40 +80,56 @@ export default function Escena({ escena }: { escena: EscenaSlug }) {
 
 type ConChat = { mensajes: ReturnType<typeof useKickEnVivo>["mensajes"] };
 
-/* ── Barra inferior de las escenas con cámara ─────────────────── */
-function Barra({ escena, tema }: { escena: string; tema: string }) {
+/** Marco de cámara: la cámara va justo debajo de este rectángulo en OBS. */
+function Marco({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
+  return <div className="marco entra" style={{ left: x, top: y, width: w, height: h }} />;
+}
+
+function Redes() {
   return (
-    <div className="barra entra">
-      <Puntada ancho={1344} className="barra-puntada" />
-      <div className="barra-izq">
-        <EnVivo escena={escena} tamano={17} />
-        <div className="display barra-tema">{tema}</div>
-        <div className="rotulo barra-redes">
-          IG {REDES.instagram.handle} <span className="sep">·</span> {REDES.kick.handle}
-        </div>
-      </div>
-      <div className="barra-der">
-        <LogoCromo ancho={170} prioridad />
-        <Firma style={{ fontSize: 13, color: "var(--color-tenue)" }} />
-      </div>
+    <div className="redes">
+      <span>
+        Instagram <b>{REDES.instagram.handle}</b>
+      </span>
+      <span>
+        Kick <b>/{KICK.slug}</b>
+      </span>
     </div>
   );
 }
 
-function ColumnaChat({ mensajes, top = 332, alto = 700, max = 10 }: ConChat & { top?: number; alto?: number; max?: number }) {
+/* ── Barra inferior de las escenas con cámara ─────────────────── */
+function Barra({ escena, tema }: { escena: string; tema: string }) {
   return (
-    <Pieza ancho={448} alto={alto} rotulo="Pieza 03 · Chat" fondo lineaHilo={false} style={{ left: 1424, top }} className="entra">
-      <Chat mensajes={mensajes} max={max} style={{ position: "absolute", inset: "64px 20px 22px 22px" }} />
-    </Pieza>
+    <div className="barra entra">
+      <div className="barra-izq">
+        <div className="barra-fila">
+          <span className="pildora">En vivo</span>
+          {escena}
+        </div>
+        <div className="gotico barra-tema">{tema}</div>
+        <Redes />
+      </div>
+      <LogoCromo ancho={170} prioridad />
+    </div>
+  );
+}
+
+function PanelChat({ mensajes, top = 332, alto = 700, max = 10 }: ConChat & { top?: number; alto?: number; max?: number }) {
+  return (
+    <div className="panel entra" style={{ left: 1424, top, width: 448, height: alto }}>
+      <div className="franja" />
+      <Chat mensajes={mensajes} max={max} />
+    </div>
   );
 }
 
 function Taller({ tema, mensajes }: ConChat & { tema: string }) {
   return (
     <>
-      <Pieza ancho={1344} alto={756} rotulo="Pieza 02 · Mesa · Cortar ×1" style={{ left: 48, top: 48 }} className="entra" />
-      <Pieza ancho={448} alto={252} rotulo="Pieza 01 · Cara" style={{ left: 1424, top: 48 }} className="entra" />
-      <ColumnaChat mensajes={mensajes} />
+      <Marco x={48} y={48} w={1344} h={756} />
+      <Marco x={1424} y={48} w={448} h={252} />
+      <PanelChat mensajes={mensajes} />
       <Barra escena="Taller" tema={tema} />
     </>
   );
@@ -117,8 +138,8 @@ function Taller({ tema, mensajes }: ConChat & { tema: string }) {
 function Probador({ tema, mensajes }: ConChat & { tema: string }) {
   return (
     <>
-      <Pieza ancho={1344} alto={756} rotulo="Pieza 01 · Cara · Probador" style={{ left: 48, top: 48 }} className="entra" />
-      <ColumnaChat mensajes={mensajes} top={48} alto={984} max={14} />
+      <Marco x={48} y={48} w={1344} h={756} />
+      <PanelChat mensajes={mensajes} top={48} alto={984} max={14} />
       <Barra escena="Probador" tema={tema} />
     </>
   );
@@ -128,71 +149,58 @@ function Partida({ tema, mensajes, chat }: ConChat & { tema: string; chat: boole
   return (
     <>
       <div className="partida-sello entra">
-        <EnVivo escena="Partida" tamano={14} />
-        {tema && <div className="rotulo partida-tema">{tema}</div>}
+        <span className="pildora">En vivo</span>
+        <span>Partida{tema ? `: ${tema}` : ""}</span>
       </div>
-      <Pieza ancho={448} alto={252} rotulo="Pieza 01 · Cara" style={{ left: 1440, top: 780 }} className="entra" />
-      {chat && <Chat mensajes={mensajes} variante="flotante" vida={45} max={6} style={{ position: "absolute", left: 32, bottom: 32, width: 440, height: 400 }} />}
+      <Marco x={1440} y={780} w={448} h={252} />
+      {chat && (
+        <Chat mensajes={mensajes} variante="flotante" vida={45} max={6} style={{ position: "absolute", left: 32, bottom: 32, width: 440, height: 400 }} />
+      )}
     </>
   );
 }
 
-function Fondo({ kv }: { kv: "a" | "b" }) {
+/* ── Escenas de pausa: fondo de marca, bloque de texto y chat opcional ─ */
+function Pausa({ kv, chat, mensajes, children, ancho = 500, top = 300 }: ConChat & { kv: "a" | "b"; chat: boolean; children: ReactNode; ancho?: number; top?: number }) {
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`/marca/kv-${kv}.webp`} alt="" className="fondo-kv" />
       <div className="fondo-sombra" />
+      <div className="bloque entra" style={{ left: 900, top, width: chat ? ancho : 900 }}>
+        {children}
+      </div>
+      {chat && <PanelChat mensajes={mensajes} top={48} alto={984} max={14} />}
+      <div className="firma-redes entra">
+        <div className="gotico" style={{ fontSize: 48 }}>Doble Eme</div>
+        <Redes />
+      </div>
     </>
-  );
-}
-
-function Redes({ style }: { style?: CSSProperties }) {
-  return (
-    <Etiqueta style={{ position: "absolute", fontSize: 15, background: "rgb(5 5 5 / .78)", ...style }}>
-      <span style={{ color: "var(--color-plata)" }}>Doble Eme</span>
-      <br />
-      <span style={{ color: "var(--color-tenue)" }}>IG {REDES.instagram.handle}</span>
-      <br />
-      <span style={{ color: "var(--color-tenue)" }}>{REDES.kick.handle}</span>
-    </Etiqueta>
   );
 }
 
 function Enhebrando({ tema, mensajes, chat, minutos, hasta }: ConChat & { tema: string; chat: boolean; minutos: number; hasta?: string }) {
   return (
-    <>
-      <Fondo kv="a" />
-      <div className="bloque entra" style={{ left: 900, top: 320, width: 500 }}>
-        <div className="rotulo" style={{ color: "var(--color-hilo-texto)", fontSize: 17 }}>{"// "}Arrancamos en</div>
-        <Cuenta minutos={minutos} hasta={hasta} />
-        <div className="display" style={{ fontSize: 54, marginTop: 8 }}>Enhebrando</div>
-        <Puntada ancho={480} corre style={{ marginTop: 26 }} />
-        {tema && <div className="rotulo" style={{ fontSize: 15, color: "var(--color-cromo-claro)", marginTop: 20 }}>Hoy: {tema}</div>}
-      </div>
-      {chat && <ColumnaChat mensajes={mensajes} top={48} alto={984} max={14} />}
-      <Redes style={{ left: 48, bottom: 48 }} />
-    </>
+    <Pausa kv="a" chat={chat} mensajes={mensajes} top={290}>
+      <div className="bloque-sobre">Empezamos en</div>
+      <Cuenta minutos={minutos} hasta={hasta} />
+      <div className="gotico" style={{ fontSize: 104, marginTop: 18 }}>Enhebrando</div>
+      {tema && <div className="bloque-texto" style={{ marginTop: 22 }}>Hoy: {tema}</div>}
+    </Pausa>
   );
 }
 
 function CambioDeHilo({ mensajes, chat }: ConChat & { chat: boolean }) {
   return (
-    <>
-      <Fondo kv="b" />
-      <div className="bloque entra" style={{ left: 900, top: 330, width: 500 }}>
-        <div className="rotulo" style={{ color: "var(--color-hilo-texto)", fontSize: 17 }}>{"// "}Pausa</div>
-        <div className="display" style={{ fontSize: 96, marginTop: 18 }}>
-          Cambio
-          <br />
-          de hilo
-        </div>
-        <Puntada ancho={480} corre style={{ marginTop: 30 }} />
-        <div className="rotulo" style={{ fontSize: 17, color: "var(--color-plata)", marginTop: 22 }}>Ya volvemos</div>
+    <Pausa kv="b" chat={chat} mensajes={mensajes} top={320}>
+      <div className="bloque-sobre">Pausa</div>
+      <div className="gotico" style={{ fontSize: 132, marginTop: 20 }}>
+        Cambio
+        <br />
+        de hilo
       </div>
-      {chat && <ColumnaChat mensajes={mensajes} top={48} alto={984} max={14} />}
-      <Redes style={{ left: 48, bottom: 48 }} />
-    </>
+      <div className="bloque-texto" style={{ marginTop: 26 }}>Ya volvemos.</div>
+    </Pausa>
   );
 }
 
@@ -205,26 +213,20 @@ function Remate({ mensajes, chat }: ConChat & { chat: boolean }) {
     return () => clearInterval(t);
   }, []);
   return (
-    <>
-      <Fondo kv="a" />
-      <div className="bloque entra" style={{ left: 900, top: 230, width: chat ? 500 : 900 }}>
-        <div className="rotulo" style={{ color: "var(--color-hilo-texto)", fontSize: 17 }}>{"// "}Fin del directo</div>
-        <div className="display" style={{ fontSize: 128, marginTop: 14 }}>Remate</div>
-        <Puntada ancho={chat ? 480 : 640} animada style={{ marginTop: 26 }} />
-        <div style={{ fontFamily: "var(--font-mono)", fontSize: 22, marginTop: 24, color: "var(--color-plata)" }}>Gracias por estar en el taller.</div>
-        {apoyos.length > 0 && (
-          <div style={{ marginTop: 34 }}>
-            <div className="rotulo" style={{ fontSize: 14, color: "var(--color-tenue)" }}>Hoy cosieron con nosotros</div>
-            <div className="apoyos">
-              {apoyos.slice(0, 10).map((a) => (
-                <span key={a.usuario}>{a.usuario}</span>
-              ))}
-            </div>
+    <Pausa kv="a" chat={chat} mensajes={mensajes} top={230}>
+      <div className="bloque-sobre">Fin del directo</div>
+      <div className="gotico" style={{ fontSize: 176, marginTop: 16 }}>Remate</div>
+      <div className="bloque-texto" style={{ marginTop: 26 }}>Gracias por estar en el taller.</div>
+      {apoyos.length > 0 && (
+        <div style={{ marginTop: 36 }}>
+          <div style={{ fontSize: 17, color: "var(--color-humo)" }}>Hoy cosieron con nosotros</div>
+          <div className="apoyos">
+            {apoyos.slice(0, 10).map((a) => (
+              <span key={a.usuario}>{a.usuario}</span>
+            ))}
           </div>
-        )}
-      </div>
-      {chat && <ColumnaChat mensajes={mensajes} top={48} alto={984} max={14} />}
-      <Redes style={{ left: 48, bottom: 48 }} />
-    </>
+        </div>
+      )}
+    </Pausa>
   );
 }
