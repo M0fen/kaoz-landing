@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { KICK } from "@/lib/config";
 
@@ -28,12 +27,19 @@ function useEstadoKick() {
   return estado;
 }
 
-/** Pastilla EN VIVO del encabezado: solo aparece cuando hay directo. */
+const personas = (n: number) => `${n} ${n === 1 ? "persona" : "personas"}`;
+
+/** Enlace a Kick del encabezado: se vuelve rojo cuando hay directo. */
 export function PastillaEnVivo() {
   const e = useEstadoKick();
   if (!e?.enVivo) {
     return (
-      <a href={KICK.url} target="_blank" rel="noopener noreferrer" className="rotulo border border-plata/40 px-3 py-2 text-[11px] text-plata hover:border-hilo">
+      <a
+        href={KICK.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex h-10 items-center border border-tiza/40 px-4 text-[15px] font-medium transition hover:border-tiza"
+      >
         Kick
       </a>
     );
@@ -43,28 +49,57 @@ export function PastillaEnVivo() {
       href={KICK.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="rotulo inline-flex items-center gap-2 bg-hilo px-3 py-2 text-[11px] text-plata"
-      aria-label={`En vivo en Kick, ${e.espectadores} personas viendo`}
+      className="inline-flex h-10 items-center gap-2.5 bg-rojo px-4 text-[15px] font-semibold text-noche"
+      aria-label={`En vivo en Kick, ${personas(e.espectadores)} viendo`}
     >
-      <span className="late h-2 w-2 rounded-full bg-plata" />
-      En vivo · {e.espectadores}
+      <span className="late h-2 w-2 rounded-full bg-noche" />
+      En vivo
     </a>
   );
 }
 
-/** Línea de estado de la sección En vivo. */
-export function LineaEstado() {
+/** Estado del taller dentro de la sección roja. */
+export function EstadoTaller() {
   const e = useEstadoKick();
   if (e?.enVivo) {
     return (
-      <p className="rotulo text-xs text-plata md:text-sm">
-        <span className="late mr-2 inline-block h-2.5 w-2.5 rounded-full bg-hilo align-middle" />
-        En vivo ahora · {e.espectadores} {e.espectadores === 1 ? "persona" : "personas"}
-        {e.titulo && <span className="mt-2 block normal-case tracking-normal text-tenue">{e.titulo}</span>}
+      <p className="mt-8 flex items-start gap-3 text-lg font-semibold leading-snug md:text-xl">
+        <span className="late mt-2 h-2.5 w-2.5 flex-none rounded-full bg-noche" />
+        <span>
+          Abierto ahora, con {personas(e.espectadores)} viendo.
+          {e.titulo && <span className="mt-1 block font-normal">{e.titulo}</span>}
+        </span>
       </p>
     );
   }
-  return <p className="rotulo text-xs text-tenue md:text-sm">Taller cerrado por ahora · sigue el canal y Kick te avisa</p>;
+  return (
+    <p className="mt-8 max-w-[40ch] text-lg leading-snug md:text-xl">
+      Cerrado ahora. Sigue el canal y Kick te avisa cuando abra.
+    </p>
+  );
+}
+
+type ClipDatos = { src: string; poster: string; alt: string };
+
+/** Lado visual de la sección: el directo cuando hay, clips del taller cuando no. */
+export function MediaTaller({ clips }: { clips: ClipDatos[] }) {
+  const e = useEstadoKick();
+  if (e?.enVivo) {
+    return (
+      <div className="relative aspect-video w-full self-center bg-noche">
+        <ReproductorKick />
+      </div>
+    );
+  }
+  return (
+    <ul className="grid grid-cols-3 gap-3 self-center md:gap-4" aria-label="Clips del taller">
+      {clips.map((c, i) => (
+        <li key={c.src} className={i === 1 ? "md:-translate-y-10" : undefined}>
+          <Clip {...c} />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** Reproductor de Kick con fachada: el iframe solo carga al dar clic. */
@@ -82,18 +117,21 @@ export function ReproductorKick() {
     );
   }
   return (
-    <button type="button" onClick={() => setActivo(true)} className="group absolute inset-0 h-full w-full cursor-pointer" aria-label="Cargar el directo de Kick">
-      <Image src="/marca/kv-b.webp" alt="" fill sizes="(min-width: 1024px) 66vw, 100vw" className="object-cover opacity-80 transition group-hover:opacity-100" />
-      <span className="absolute inset-0 bg-gradient-to-t from-negro/80 via-negro/10 to-transparent" />
-      <span className="rotulo absolute bottom-6 left-6 inline-flex items-center gap-3 bg-hilo px-5 py-3 text-xs text-plata md:bottom-8 md:left-8">
-        <span aria-hidden="true">▶</span> Ver el directo
+    <button
+      type="button"
+      onClick={() => setActivo(true)}
+      className="group absolute inset-0 flex h-full w-full cursor-pointer items-center justify-center bg-noche"
+      aria-label="Cargar el directo de Kick"
+    >
+      <span className="boton-claro gap-3">
+        <span aria-hidden="true" className="text-xs">▶</span> Ver el directo aquí
       </span>
     </button>
   );
 }
 
 /** Clips que se reproducen solos cuando entran en pantalla. */
-export function Clip({ src, poster, alt }: { src: string; poster: string; alt: string }) {
+export function Clip({ src, poster, alt }: ClipDatos) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const v = ref.current;
@@ -120,7 +158,7 @@ export function Clip({ src, poster, alt }: { src: string; poster: string; alt: s
       playsInline
       preload="none"
       aria-label={alt}
-      className="aspect-[276/480] w-full bg-grafito object-cover"
+      className="aspect-[276/480] w-full bg-noche object-cover"
     />
   );
 }
@@ -129,11 +167,7 @@ export function BotonRunner() {
   const [abierto, setAbierto] = useState(false);
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setAbierto(true)}
-        className="rotulo border border-plata/50 px-5 py-3 text-xs text-plata transition hover:border-hilo hover:text-hilo-texto"
-      >
+      <button type="button" onClick={() => setAbierto(true)} className="enlace cursor-pointer self-start text-[15px] font-medium">
         Jugar Cromo Runner
       </button>
       {abierto && <CromoRunner onClose={() => setAbierto(false)} />}

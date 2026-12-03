@@ -1,7 +1,16 @@
 @import "tailwindcss";
 
-/* ── Doble Eme · tokens de marca (ver sistema de marca) ───────────── */
+/* ── Doble Eme · tokens ─────────────────────────────────────────── */
 @theme {
+  /* Sitio */
+  --color-noche: #000000;
+  --color-tiza: #ecebe8;
+  --color-humo: #8f8f96;
+  --color-rojo: #ee1c25;
+  --font-gotica: var(--fuente-gotica), "UnifrakturCook", serif;
+  --font-texto: var(--fuente-texto), "Helvetica Neue", Arial, sans-serif;
+
+  /* Overlay de Kick */
   --color-negro: #050505;
   --color-grafito: #111113;
   --color-acero: #2a2b30;
@@ -32,16 +41,103 @@ html {
 }
 
 ::selection {
-  background: var(--color-hilo);
-  color: var(--color-plata);
+  background: var(--color-rojo);
+  color: #000;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-hilo-texto);
+  outline: 2px solid var(--color-tiza);
   outline-offset: 3px;
 }
+.seccion-roja :focus-visible {
+  outline-color: #000;
+}
 
-/* ── Recursos de marca ─────────────────────────────────────────── */
+/* ── Sitio ─────────────────────────────────────────────────────── */
+@layer components {
+  /* Gótica tejida: Jacquard 24 imita el tejido de una etiqueta */
+  .gotica {
+    font-family: var(--font-gotica);
+    font-weight: 400;
+    font-synthesis: none;
+    line-height: 0.86;
+    letter-spacing: 0;
+    text-wrap: balance;
+  }
+
+  .enlace {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.28em;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+    transition: text-decoration-color 0.2s;
+  }
+  .enlace:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .boton-claro,
+  .boton-oscuro {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.25rem;
+    padding: 0 1.75rem;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    transition: background-color 0.2s, color 0.2s;
+  }
+  .boton-claro {
+    background: var(--color-tiza);
+    color: #000;
+  }
+  .boton-claro:hover {
+    background: #fff;
+  }
+  .boton-oscuro {
+    background: #000;
+    color: var(--color-tiza);
+  }
+  .boton-oscuro:hover {
+    background: #1d1d1d;
+  }
+
+  /* Borde de tijera de picos: el zigzag del logo cortando la tela */
+  .picos {
+    --pico: 13px;
+    --mascara:
+      conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(var(--pico) * 2) 51% repeat-x,
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--pico) * 2) 51% repeat-x;
+    -webkit-mask: var(--mascara);
+    mask: var(--mascara);
+  }
+
+  /* Entrada de la portada: la tela se levanta y aparece el nombre */
+  .cortina::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #000;
+    transform-origin: top;
+    animation: cortina 1s cubic-bezier(0.7, 0, 0.2, 1) both;
+    animation-delay: var(--retardo, 0ms);
+  }
+  .aparece {
+    animation: aparece 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: var(--retardo, 0ms);
+  }
+}
+
+@keyframes cortina {
+  to { transform: scaleY(0); }
+}
+@keyframes aparece {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── Overlay de Kick ───────────────────────────────────────────── */
 .display {
   font-family: var(--font-display);
   font-weight: 800;
@@ -121,5 +217,6 @@ html {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .entra, .late { animation: none !important; }
+  .entra, .late, .aparece { animation: none !important; }
+  .cortina::after { display: none; }
 }
