@@ -38,7 +38,7 @@ export function PastillaEnVivo() {
         href={KICK.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex h-10 items-center border border-tiza/40 px-4 text-[15px] font-medium transition hover:border-tiza"
+        className="inline-flex h-11 items-center border border-tiza/40 px-4 text-[15px] font-medium transition hover:border-tiza"
       >
         Kick
       </a>
@@ -49,7 +49,7 @@ export function PastillaEnVivo() {
       href={KICK.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex h-10 items-center gap-2.5 bg-rojo px-4 text-[15px] font-semibold text-noche"
+      className="inline-flex h-11 items-center gap-2.5 bg-rojo px-4 text-[15px] font-semibold text-noche"
       aria-label={`En vivo en Kick, ${personas(e.espectadores)} viendo`}
     >
       <span className="late h-2 w-2 rounded-full bg-noche" />
@@ -167,7 +167,7 @@ export function BotonRunner() {
   const [abierto, setAbierto] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setAbierto(true)} className="enlace cursor-pointer self-start text-[15px] font-medium">
+      <button type="button" onClick={() => setAbierto(true)} className="enlace inline-flex min-h-11 cursor-pointer items-center self-start text-[15px] font-medium">
         Jugar Cromo Runner
       </button>
       {abierto && <CromoRunner onClose={() => setAbierto(false)} />}

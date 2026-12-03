@@ -90,6 +90,32 @@ html {
     background: #1d1d1d;
   }
 
+  /* Campos del panel */
+  .campo {
+    display: block;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.7rem 0.9rem;
+    background: #111;
+    border: 1px solid rgb(236 235 232 / 0.22);
+    border-radius: 0;
+    color: var(--color-tiza);
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .campo:focus-visible {
+    outline: 2px solid var(--color-tiza);
+    outline-offset: 1px;
+  }
+  textarea.campo {
+    resize: vertical;
+    line-height: 1.55;
+  }
+  .subir:has(input:focus-visible) {
+    outline: 2px solid var(--color-tiza);
+    outline-offset: 3px;
+  }
+
   /* Borde de tijera de picos: el zigzag del logo cortando la tela */
   .picos {
     --pico: 13px;
@@ -161,6 +187,108 @@ html:has(dialog.visor[open]) {
 @keyframes aparece {
   from { opacity: 0; transform: translateY(28px); }
   to { opacity: 1; transform: none; }
+}
+
+/* ── Efectos de marca: se teje, se corta con tijera de picos y corre el hilo ── */
+@keyframes tejer {
+  from { clip-path: inset(-25% -5% 125% -5%); }
+  to { clip-path: inset(-25% -5% -25% -5%); }
+}
+@keyframes lanzadera {
+  from { top: -25%; opacity: 1; }
+  90% { opacity: 1; }
+  to { top: 125%; opacity: 0; }
+}
+@keyframes cortar {
+  from { -webkit-mask-position: 0 130%; mask-position: 0 130%; }
+  99% { -webkit-mask-position: 0 0; mask-position: 0 0; }
+  to { -webkit-mask-image: none; mask-image: none; }
+}
+@keyframes progreso {
+  to { transform: scaleX(1); }
+}
+.hilo-progreso {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* El nombre de la portada se teje fila por fila, como en un telar jacquard */
+  .tejer {
+    position: relative;
+    animation: tejer 1.05s steps(12, end) both;
+    animation-delay: var(--retardo, 0ms);
+  }
+  .tejer::after {
+    content: "";
+    position: absolute;
+    left: -1%;
+    right: -1%;
+    height: 4px;
+    background: var(--hilo-tejido, var(--color-rojo));
+    transform: translateY(-100%);
+    pointer-events: none;
+    animation: lanzadera 1.05s steps(12, end) both;
+    animation-delay: var(--retardo, 0ms);
+  }
+
+  @supports (animation-timeline: view()) {
+    /* Los títulos se tejen al entrar en pantalla */
+    .tejer-al-ver {
+      position: relative;
+      view-timeline: --tejido block;
+      animation: tejer steps(10, end) both;
+      animation-timeline: --tejido;
+      animation-range: entry 15% cover 40%;
+    }
+    .tejer-al-ver::after {
+      content: "";
+      position: absolute;
+      left: -1%;
+      right: -1%;
+      height: 4px;
+      background: var(--hilo-tejido, var(--color-rojo));
+      transform: translateY(-100%);
+      pointer-events: none;
+      animation: lanzadera steps(10, end) both;
+      animation-timeline: --tejido;
+      animation-range: entry 15% cover 40%;
+    }
+
+    /* Las fotos aparecen cortadas con tijera de picos */
+    .cortar-al-ver {
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 120' preserveAspectRatio='none'%3E%3Cpath d='M0 0H40V58L38 60 36 58 34 60 32 58 30 60 28 58 26 60 24 58 22 60 20 58 18 60 16 58 14 60 12 58 10 60 8 58 6 60 4 58 2 60 0 58Z'/%3E%3C/svg%3E") 0 130% / 100% 200% no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 120' preserveAspectRatio='none'%3E%3Cpath d='M0 0H40V58L38 60 36 58 34 60 32 58 30 60 28 58 26 60 24 58 22 60 20 58 18 60 16 58 14 60 12 58 10 60 8 58 6 60 4 58 2 60 0 58Z'/%3E%3C/svg%3E") 0 130% / 100% 200% no-repeat;
+      animation: cortar linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 95%;
+    }
+  }
+
+  @supports (animation-timeline: scroll()) {
+    /* El hilo rojo de arriba avanza con la lectura */
+    .hilo-progreso {
+      display: block;
+      position: fixed;
+      inset: 0 0 auto 0;
+      z-index: 40;
+      height: 3px;
+      background: var(--color-rojo);
+      transform: scaleX(0);
+      transform-origin: 0 50%;
+      pointer-events: none;
+      animation: progreso linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+
+.seccion-roja {
+  --hilo-tejido: #000;
+}
+
+a,
+button {
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* ── Animaciones compartidas con el overlay ───────────────────── */

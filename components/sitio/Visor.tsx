@@ -80,11 +80,11 @@ export function Visor({ grupos, children }: { grupos: Record<string, Foto[]>; ch
       >
         {foto && estado && (
           <div className="flex h-full flex-col">
-            <div className="flex items-center justify-between px-5 py-4 text-[15px] md:px-10 md:py-6">
+            <div className="flex items-center justify-between px-5 py-2 text-[15px] md:px-10 md:py-4">
               <p className="text-humo" aria-live="polite">
                 {estado.i + 1} de {fotos.length}
               </p>
-              <button type="button" onClick={cerrar} className="enlace cursor-pointer font-medium">
+              <button type="button" onClick={cerrar} className="enlace inline-flex min-h-11 cursor-pointer items-center font-medium">
                 Cerrar
               </button>
             </div>
@@ -108,14 +108,14 @@ export function Visor({ grupos, children }: { grupos: Record<string, Foto[]>; ch
                 <Image key={foto.src} src={foto.src} alt={foto.alt} fill sizes="100vw" quality={90} className="object-cover" />
               </div>
             </div>
-            <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between md:px-10 md:py-6">
+            <div className="flex flex-col gap-1 px-5 py-2 sm:flex-row sm:items-center sm:justify-between md:px-10 md:py-4">
               <p className="text-sm text-humo">{foto.alt}</p>
               {fotos.length > 1 && (
                 <div className="flex gap-8 text-[15px] font-medium">
-                  <button type="button" onClick={() => mover(-1)} className="enlace cursor-pointer">
+                  <button type="button" onClick={() => mover(-1)} className="enlace inline-flex min-h-11 cursor-pointer items-center">
                     Anterior
                   </button>
-                  <button type="button" onClick={() => mover(1)} className="enlace cursor-pointer">
+                  <button type="button" onClick={() => mover(1)} className="enlace inline-flex min-h-11 cursor-pointer items-center">
                     Siguiente
                   </button>
                 </div>

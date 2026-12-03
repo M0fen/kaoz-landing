@@ -29,6 +29,21 @@ export default function Escena({ escena }: { escena: EscenaSlug }) {
     sbClave: p.get("sbclave") ?? "",
   });
 
+  // Tema del directo desde el panel, revisado cada 30 s
+  const [temaPanel, setTemaPanel] = useState("");
+  useEffect(() => {
+    if (demo) return;
+    const leer = () =>
+      fetch("/api/contenido")
+        .then((r) => r.json())
+        .then((d: { tema?: string }) => setTemaPanel(d.tema ?? ""))
+        .catch(() => {});
+    leer();
+    const t = setInterval(leer, 30_000);
+    return () => clearInterval(t);
+  }, [demo]);
+  const tema = opciones.tema || temaPanel;
+
   // OBS: al volver a mostrar la fuente, se repiten las animaciones de entrada
   const [vuelta, setVuelta] = useState(0);
   useEffect(() => {
@@ -65,11 +80,11 @@ export default function Escena({ escena }: { escena: EscenaSlug }) {
 
   return (
     <main className="lienzo" key={vuelta}>
-      {escena === "taller" && <Taller tema={opciones.tema || "Diseño y confección"} mensajes={mensajes} />}
-      {escena === "probador" && <Probador tema={opciones.tema || "Charla"} mensajes={mensajes} />}
-      {escena === "partida" && <Partida tema={opciones.tema} mensajes={mensajes} chat={opciones.chat !== "0"} />}
+      {escena === "taller" && <Taller tema={tema || "Diseño y confección"} mensajes={mensajes} />}
+      {escena === "probador" && <Probador tema={tema || "Charla"} mensajes={mensajes} />}
+      {escena === "partida" && <Partida tema={tema} mensajes={mensajes} chat={opciones.chat !== "0"} />}
       {escena === "enhebrando" && (
-        <Enhebrando tema={opciones.tema} mensajes={mensajes} chat={opciones.chat !== "0"} minutos={opciones.minutos} hasta={opciones.hasta} />
+        <Enhebrando tema={tema} mensajes={mensajes} chat={opciones.chat !== "0"} minutos={opciones.minutos} hasta={opciones.hasta} />
       )}
       {escena === "cambio-de-hilo" && <CambioDeHilo mensajes={mensajes} chat={opciones.chat !== "0"} />}
       {escena === "remate" && <Remate mensajes={mensajes} chat={opciones.chat === "1"} />}
