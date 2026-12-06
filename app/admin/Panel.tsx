@@ -29,8 +29,10 @@ export function Panel({
   almacenamiento,
   fotos,
   enVivo,
+  abierto,
 }: {
   enVivo: boolean;
+  abierto: boolean;
   inicial: Contenido;
   looksBase: Foto[];
   almacenamiento: boolean;
@@ -98,13 +100,22 @@ export function Panel({
           <a className="enlace inline-flex min-h-11 items-center whitespace-nowrap" href="/admin/guia">
             Guía de Kick
           </a>
-          <form action={salir}>
-            <button type="submit" className="enlace inline-flex min-h-11 cursor-pointer items-center">
-              Salir
-            </button>
-          </form>
+          {!abierto && (
+            <form action={salir}>
+              <button type="submit" className="enlace inline-flex min-h-11 cursor-pointer items-center">
+                Salir
+              </button>
+            </form>
+          )}
         </div>
       </header>
+
+      {abierto && (
+        <p className="mt-8 border-l-4 border-rojo bg-[#140405] p-4 text-[15px] leading-relaxed">
+          Este panel está abierto: cualquiera que tenga el enlace puede cambiar la página. Para cerrarlo, crea la variable
+          ADMIN_PASSWORD en Vercel.
+        </p>
+      )}
 
       {!almacenamiento && (
         <p className="mt-8 border-l-4 border-rojo bg-[#140405] p-4 text-[15px] leading-relaxed">

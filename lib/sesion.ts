@@ -6,6 +6,8 @@ const NOMBRE = "de_admin";
 const DIAS = 30;
 
 export const adminListo = () => Boolean(process.env.ADMIN_PASSWORD);
+/** Sin ADMIN_PASSWORD el panel queda abierto: entra cualquiera que tenga el enlace. Al crear la variable se cierra solo. */
+export const panelAbierto = () => !adminListo();
 
 function secreto() {
   const clave = process.env.ADMIN_PASSWORD;
@@ -27,6 +29,7 @@ export function claveCorrecta(intento: string) {
 }
 
 export async function sesionValida() {
+  if (panelAbierto()) return true;
   const s = secreto();
   if (!s) return false;
   const valor = (await cookies()).get(NOMBRE)?.value;
