@@ -50,7 +50,7 @@ export function PastillaEnVivo() {
       target="_blank"
       rel="noopener noreferrer"
       className="inline-flex h-11 items-center gap-2.5 bg-rojo px-4 text-[15px] font-semibold text-noche"
-      aria-label={`En vivo en Kick, ${personas(e.espectadores)} viendo`}
+      aria-label={e.espectadores > 0 ? `En vivo en Kick, ${personas(e.espectadores)} viendo` : "En vivo en Kick"}
     >
       <span className="late h-2 w-2 rounded-full bg-noche" />
       En vivo
@@ -66,7 +66,7 @@ export function EstadoTaller() {
       <p className="mt-8 flex items-start gap-3 text-lg font-semibold leading-snug md:text-xl">
         <span className="late mt-2 h-2.5 w-2.5 flex-none rounded-full bg-noche" />
         <span>
-          Abierto ahora, con {personas(e.espectadores)} viendo.
+          {e.espectadores > 0 ? `Abierto ahora, con ${personas(e.espectadores)} viendo.` : "Abierto ahora. Entra, que está en vivo."}
           {e.titulo && <span className="mt-1 block font-normal">{e.titulo}</span>}
         </span>
       </p>

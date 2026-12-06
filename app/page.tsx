@@ -3,11 +3,12 @@ import Image from "next/image";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { KICK, REDES, SITIO_URL } from "@/lib/config";
-import { leerContenido, type Contenido } from "@/lib/contenido";
+import { leerContenido, pesos, type Contenido, type Pieza } from "@/lib/contenido";
 import { Fragment } from "react";
 import { ALIADOS, CLIPS, ENCARGO, LOOKS, NOCHE, NOCHE_FILA_1, PORTADA, type Foto } from "@/lib/cromo";
 import { BotonRunner, EstadoTaller, MediaTaller, PastillaEnVivo } from "@/components/sitio/Interactivos";
 import { BotonFoto, Visor } from "@/components/sitio/Visor";
+import { FormularioEncargo } from "@/components/sitio/Encargo";
 
 const FORMATOS = [
   { nombre: "Taller", que: "Diseño y confección: de la idea al patrón y del patrón a la prenda." },
@@ -46,12 +47,13 @@ export default async function Home() {
       <a href="#contenido" className="sr-only bg-tiza px-4 py-3 text-sm font-semibold text-noche focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60]">
         Ir al contenido
       </a>
-      <Encabezado />
+      <Encabezado piezas={c.piezas.length > 0} />
       <main id="contenido">
-        <Portada />
+        <Portada fotos={c.portada.length ? c.portada : PORTADA} />
         <Taller anuncio={c.anuncio} horario={c.horario} />
         {c.sobre.texto && <SobreElla sobre={c.sobre} />}
         <Cromo looks={c.looks.length ? c.looks : LOOKS} />
+        {c.piezas.length > 0 && <Piezas piezas={c.piezas} />}
         <Encargos encargos={c.encargos} />
       </main>
       <Pie mensaje={c.encargos.mensaje} />
@@ -62,7 +64,7 @@ export default async function Home() {
   );
 }
 
-function Encabezado() {
+function Encabezado({ piezas }: { piezas: boolean }) {
   return (
     <header className="absolute inset-x-0 top-0 z-30">
       <div className="flex items-center justify-between px-5 py-5 md:px-10 md:py-7">
@@ -74,6 +76,7 @@ function Encabezado() {
           <ul className="hidden gap-8 text-[15px] font-medium md:flex">
             <li><a className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-[0.3em]" href="#en-vivo">En vivo</a></li>
             <li><a className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-[0.3em]" href="#cromo">Cromo</a></li>
+            {piezas && <li><a className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-[0.3em]" href="#piezas">Piezas</a></li>}
             <li><a className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-[0.3em]" href="#encargos">Encargos</a></li>
           </ul>
           <PastillaEnVivo />
@@ -83,20 +86,20 @@ function Encabezado() {
   );
 }
 
-function Portada() {
+function Portada({ fotos }: { fotos: Foto[] }) {
+  const columnas = ["md:grid-cols-1", "md:grid-cols-2", "md:grid-cols-3"][Math.min(fotos.length, 3) - 1];
   return (
     <section className="relative isolate h-[100svh] min-h-[600px] overflow-hidden" aria-labelledby="titulo">
-      <div className="absolute inset-0 grid grid-cols-1 md:grid-cols-3 md:gap-[3px]">
-        {PORTADA.map((foto, i) => (
+      <div className={`absolute inset-0 grid grid-cols-1 md:gap-[3px] ${columnas}`}>
+        {fotos.slice(0, 3).map((foto, i) => (
           <div key={foto.src} className={`cortina relative ${i > 0 ? "hidden md:block" : ""}`} style={retardo(i * 140)}>
             <Image
               src={foto.src}
               alt={foto.alt}
               fill
               priority={i === 0}
-              sizes="(min-width: 768px) 34vw, 100vw"
-              className="object-cover"
-              style={{ objectPosition: foto.foco }}
+              sizes={`(min-width: 768px) ${Math.ceil(100 / Math.min(fotos.length, 3))}vw, 100vw`}
+              className="object-cover object-[50%_22%]"
             />
           </div>
         ))}
@@ -283,10 +286,53 @@ function Cromo({ looks }: { looks: Foto[] }) {
   );
 }
 
+function Piezas({ piezas }: { piezas: Pieza[] }) {
+  return (
+    <section id="piezas" className="scroll-mt-0 border-t border-tiza/10 py-24 md:py-36" aria-labelledby="t-piezas">
+      <div className="mx-auto max-w-[1320px] px-5 md:px-10">
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <h2 id="t-piezas" className="gotica tejer-al-ver text-[18vw] leading-[0.84] sm:text-8xl sm:leading-[0.84] lg:text-[9rem]">
+            Piezas
+          </h2>
+          <p className="max-w-[36ch] text-humo md:pb-3 md:text-right">Lo que hay listo para llevar. Se piden por WhatsApp.</p>
+        </div>
+        <ul className="mt-10 grid grid-cols-2 gap-x-3 gap-y-10 md:mt-14 md:grid-cols-3 md:gap-x-5 lg:grid-cols-4">
+          {piezas.map((p) => (
+            <li key={p.foto.src} className="flex flex-col">
+              <div className="cortar-al-ver">
+                <Image
+                  src={p.foto.src}
+                  alt={p.nombre}
+                  width={p.foto.w}
+                  height={p.foto.h}
+                  sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
+                  className={`aspect-[4/5] h-auto w-full bg-[#111] object-cover ${p.agotada ? "opacity-50" : ""}`}
+                />
+              </div>
+              <h3 className="mt-3 text-[17px] font-semibold leading-snug">{p.nombre}</h3>
+              {p.nota && <p className="mt-0.5 text-sm text-humo">{p.nota}</p>}
+              <p className="mt-1 text-[17px]">{p.agotada ? "Agotada" : p.precio > 0 ? pesos(p.precio) : "Precio por WhatsApp"}</p>
+              {!p.agotada && (
+                <a
+                  href={REDES.whatsapp.url(`Hola, Doble Eme. Quiero la pieza «${p.nombre}»${p.precio > 0 ? ` (${pesos(p.precio)})` : ""}.`)}
+                  {...externo}
+                  className="enlace mt-auto inline-flex min-h-11 items-center self-start pt-1 text-[15px] font-medium"
+                >
+                  Pedir por WhatsApp
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 function Encargos({ encargos }: { encargos: Contenido["encargos"] }) {
   return (
     <section id="encargos" className="scroll-mt-0 border-t border-tiza/10 py-24 md:py-36" aria-labelledby="t-encargos">
-      <div className="mx-auto grid max-w-[1320px] items-center gap-14 px-5 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:px-10 lg:gap-24">
+      <div className="mx-auto grid max-w-[1320px] items-start gap-14 px-5 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:px-10 lg:gap-24">
         <div>
           <h2 id="t-encargos" className="gotica tejer-al-ver text-[18vw] leading-[0.84] sm:text-8xl sm:leading-[0.84] lg:text-[9rem]">
             Piezas a la medida
@@ -294,9 +340,7 @@ function Encargos({ encargos }: { encargos: Contenido["encargos"] }) {
           <p className="mt-8 max-w-[38ch] text-lg leading-relaxed text-tiza/85 md:text-xl">
             {encargos.texto}
           </p>
-          <a href={REDES.whatsapp.url(encargos.mensaje)} {...externo} className="boton-claro mt-10">
-            Escribir por WhatsApp
-          </a>
+          <FormularioEncargo saludo={encargos.mensaje} />
         </div>
         <div className="cortar-al-ver">
           <Image

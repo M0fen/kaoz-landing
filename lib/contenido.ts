@@ -3,6 +3,7 @@
 import type { Foto } from "./cromo";
 
 export type Turno = { dia: string; hora: string; que: string };
+export type Pieza = { foto: Foto; nombre: string; precio: number; nota: string; agotada: boolean };
 export type Contenido = {
   tema: string;
   anuncio: { activo: boolean; cuando: string; texto: string };
@@ -10,6 +11,12 @@ export type Contenido = {
   sobre: { texto: string; foto: Foto | null };
   encargos: { texto: string; mensaje: string };
   looks: Foto[];
+  /** Hasta tres fotos de la portada (de ella o de sus prendas). Vacío = las de base. */
+  portada: Foto[];
+  /** Piezas en venta: se piden por WhatsApp. */
+  piezas: Pieza[];
+  /** «Estoy en vivo» manual: fecha ISO hasta la que la página la muestra en vivo. */
+  vivoHasta: string;
   actualizado?: string;
 };
 
@@ -23,6 +30,9 @@ export const CONTENIDO_BASE: Contenido = {
     mensaje: "Hola, Doble Eme. Quiero una pieza a la medida.",
   },
   looks: [],
+  portada: [],
+  piezas: [],
+  vivoHasta: "",
 };
 
 const CLAVE = "doble-eme:contenido";
@@ -32,6 +42,9 @@ function redis() {
   const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
   return url && token ? { url: url.replace(/\/$/, ""), token } : null;
 }
+
+export const vivoManual = (c: Contenido) => Boolean(c.vivoHasta) && new Date(c.vivoHasta).getTime() > Date.now();
+export const pesos = (n: number) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n);
 
 export const almacenamientoListo = () => redis() !== null;
 export const fotosListas = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
@@ -102,6 +115,22 @@ export function normalizar(v: unknown): Contenido {
       .map(fotoValida)
       .filter((f): f is Foto => f !== null)
       .slice(0, 24),
+    portada: lista(x.portada)
+      .map(fotoValida)
+      .filter((f): f is Foto => f !== null)
+      .slice(0, 3),
+    piezas: lista(x.piezas)
+      .map((p): Pieza | null => {
+        const o = obj(p);
+        const foto = fotoValida(o.foto);
+        const nombre = txt(o.nombre, 60);
+        if (!foto || !nombre) return null;
+        const precio = Math.round(Number(o.precio));
+        return { foto: { ...foto, alt: nombre }, nombre, precio: precio > 0 && precio < 100_000_000 ? precio : 0, nota: txt(o.nota, 80), agotada: o.agotada === true };
+      })
+      .filter((p): p is Pieza => p !== null)
+      .slice(0, 24),
+    vivoHasta: /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(String(x.vivoHasta ?? "")) ? String(x.vivoHasta) : "",
     actualizado: typeof x.actualizado === "string" ? x.actualizado.slice(0, 40) : undefined,
   };
 }

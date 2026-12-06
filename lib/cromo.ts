@@ -4,11 +4,11 @@ export type Foto = { src: string; w: number; h: number; alt: string };
 
 const f = (nombre: string, w: number, h: number, alt: string): Foto => ({ src: `/cromo/fotos/${nombre}.webp`, w, h, alt });
 
-/** Serie de la portada: una misma sesión, en alta resolución. */
-export const PORTADA: (Foto & { foco: string })[] = [
-  { src: "/sitio/portada-perfil.webp", w: 1400, h: 2100, foco: "45% 30%", alt: "Artista de perfil con la chaqueta de retazos de Cromo" },
-  { src: "/sitio/portada-pose.webp", w: 1400, h: 2100, foco: "50% 30%", alt: "Artista con gorra y chaqueta de retazos posando de frente" },
-  { src: "/sitio/portada-sentado.webp", w: 1400, h: 2100, foco: "50% 35%", alt: "Artista sentado con la chaqueta de retazos" },
+/** Portada base: tres prendas de Cromo. Desde el panel se cambia por fotos de ella o de otras piezas. */
+export const PORTADA: Foto[] = [
+  { src: "/sitio/prenda-conjunto-rojo.webp", w: 1066, h: 1600, alt: "Conjunto rojo y blanco de Cromo" },
+  { src: "/sitio/prenda-chaqueta-amarilla.webp", w: 1080, h: 1350, alt: "Chaqueta amarilla de Cromo" },
+  { src: "/sitio/prenda-pasamontanas.webp", w: 900, h: 1600, alt: "Pasamontañas negro con el logo de Doble Eme" },
 ];
 
 export const ENCARGO: Foto = {
@@ -19,11 +19,11 @@ export const ENCARGO: Foto = {
 };
 
 export const LOOKS: Foto[] = [
-  f("look-amarillo", 1080, 1350, "Chaqueta amarilla de Cromo en tarima"),
-  f("look-rojo", 933, 1400, "Conjunto rojo y blanco de Cromo"),
-  f("look-pasamontanas", 787, 1400, "Pasamontañas negro con el logo de Doble Eme"),
+  { src: "/sitio/portada-perfil.webp", w: 1400, h: 2100, alt: "Chaqueta de retazos, de perfil" },
   f("look-camiseta", 787, 1400, "Camiseta negra con el logo de Doble Eme"),
+  { src: "/sitio/portada-pose.webp", w: 1400, h: 2100, alt: "Chaqueta de retazos con gorra" },
   f("look-rosa", 576, 1024, "Pasamontañas rosado en la cabina"),
+  { src: "/sitio/portada-sentado.webp", w: 1400, h: 2100, alt: "Chaqueta de retazos, sentado" },
 ];
 
 /** Dos filas en escritorio: las cinco primeras y las seis siguientes. */

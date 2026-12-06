@@ -28,7 +28,9 @@ export function Panel({
   looksBase,
   almacenamiento,
   fotos,
+  enVivo,
 }: {
+  enVivo: boolean;
   inicial: Contenido;
   looksBase: Foto[];
   almacenamiento: boolean;
@@ -38,9 +40,25 @@ export function Panel({
   const [cambios, setCambios] = useState(false);
   const [aviso, setAviso] = useState<{ error: boolean; texto: string }>({
     error: false,
-    texto: inicial.actualizado ? `Guardado por última vez el ${fecha(inicial.actualizado)}.` : "",
+    texto: inicial.actualizado ? `Guardado por última vez: ${fecha(inicial.actualizado)}` : "",
   });
   const [guardando, iniciar] = useTransition();
+  const [vivo, setVivo] = useState(enVivo);
+
+  // «Estoy en vivo» se guarda de una vez: no espera al botón de guardar
+  const marcarVivo = (encender: boolean) =>
+    iniciar(async () => {
+      const nuevo = { ...c, vivoHasta: encender ? new Date(Date.now() + 6 * 3_600_000).toISOString() : "" };
+      const r = await guardar(nuevo);
+      if (r.ok) {
+        setC(nuevo);
+        setVivo(encender);
+        setCambios(false);
+        setAviso({ error: false, texto: encender ? "La página ya te muestra en vivo. Se apaga sola en 6 horas." : "La página ya no te muestra en vivo." });
+      } else {
+        setAviso({ error: true, texto: r.error ?? "No se pudo cambiar. Intenta de nuevo." });
+      }
+    });
 
   const cambiar = (f: (x: Contenido) => Contenido) => {
     setC((x) => f(x));
@@ -77,6 +95,9 @@ export function Panel({
           <a className="enlace inline-flex min-h-11 items-center whitespace-nowrap" href="/" target="_blank" rel="noopener noreferrer">
             Ver la página
           </a>
+          <a className="enlace inline-flex min-h-11 items-center whitespace-nowrap" href="/admin/guia">
+            Guía de Kick
+          </a>
           <form action={salir}>
             <button type="submit" className="enlace inline-flex min-h-11 cursor-pointer items-center">
               Salir
@@ -91,6 +112,23 @@ export function Panel({
           Storage del proyecto.
         </p>
       )}
+
+      <section className={`mt-10 p-5 ${vivo ? "bg-rojo text-noche" : "border border-tiza/25"}`}>
+        <h2 className="gotica text-4xl">{vivo ? "Estás en vivo" : "¿Vas a transmitir?"}</h2>
+        <p className="mt-2 text-[15px] leading-relaxed">
+          {vivo
+            ? "La página muestra «En vivo» y el reproductor de Kick. Apágalo al terminar; si se te olvida, se apaga solo."
+            : "Tócalo al empezar el directo y la página mostrará «En vivo» con el reproductor de Kick."}
+        </p>
+        <button
+          type="button"
+          disabled={guardando || !almacenamiento}
+          onClick={() => marcarVivo(!vivo)}
+          className={`${vivo ? "boton-oscuro" : "boton-claro"} mt-4 cursor-pointer disabled:opacity-40`}
+        >
+          {vivo ? "Terminé el directo" : "Estoy en vivo"}
+        </button>
+      </section>
 
       <Seccion titulo="Directo">
         <Campo id="tema" etiqueta="Tema de hoy" ayuda="Sale en la barra del overlay. Si lo dejas vacío, sale el nombre de la escena.">
@@ -222,6 +260,122 @@ export function Panel({
             </button>
           )}
         </div>
+      </Seccion>
+
+      <Seccion titulo="Portada" ayuda="Las fotos grandes del inicio: tuyas o de tus prendas. Hasta tres, verticales. En celular solo se ve la primera. Si no hay ninguna, salen tres prendas de Cromo.">
+        <ul className="grid grid-cols-3 gap-3">
+          {c.portada.map((f, i) => (
+            <li key={f.src}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={f.src} alt="" className="aspect-[3/4] w-full bg-[#111] object-cover" />
+              <div className="flex flex-wrap gap-x-4 text-[15px]">
+                {i > 0 && (
+                  <button
+                    type="button"
+                    className="enlace inline-flex min-h-11 cursor-pointer items-center"
+                    onClick={() =>
+                      cambiar((x) => {
+                        const portada = [...x.portada];
+                        [portada[i - 1], portada[i]] = [portada[i], portada[i - 1]];
+                        return { ...x, portada };
+                      })
+                    }
+                  >
+                    Antes
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="enlace inline-flex min-h-11 cursor-pointer items-center text-humo"
+                  onClick={() => cambiar((x) => ({ ...x, portada: x.portada.filter((_, k) => k !== i) }))}
+                >
+                  Quitar
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {c.portada.length < 3 && (
+          <SubirFoto
+            etiqueta="Agregar foto"
+            activo={fotos}
+            alSubir={(f) => cambiar((x) => ({ ...x, portada: [...x.portada, { ...f, alt: "Doble Eme" }].slice(0, 3) }))}
+          />
+        )}
+      </Seccion>
+
+      <Seccion titulo="Piezas en venta" ayuda="Lo que tienes listo para vender. Cada pieza sale en la página con su precio y un botón para pedirla por WhatsApp.">
+        <ul className="space-y-5">
+          {c.piezas.map((pz, i) => (
+            <li key={pz.foto.src} className="flex gap-4 border-b border-tiza/10 pb-5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={pz.foto.src} alt="" className="h-28 w-20 flex-none bg-[#111] object-cover" />
+              <div className="min-w-0 flex-1 space-y-3">
+                <Campo id={`pz-nombre-${i}`} etiqueta="Nombre">
+                  <input
+                    id={`pz-nombre-${i}`}
+                    className="campo"
+                    value={pz.nombre}
+                    maxLength={60}
+                    placeholder="Camiseta Eskarabajo"
+                    onChange={(e) => cambiar((x) => ({ ...x, piezas: x.piezas.map((y, k) => (k === i ? { ...y, nombre: e.target.value } : y)) }))}
+                  />
+                </Campo>
+                <div className="grid grid-cols-2 gap-3">
+                  <Campo id={`pz-precio-${i}`} etiqueta="Precio en pesos">
+                    <input
+                      id={`pz-precio-${i}`}
+                      className="campo"
+                      inputMode="numeric"
+                      value={pz.precio ? String(pz.precio) : ""}
+                      placeholder="90000"
+                      onChange={(e) =>
+                        cambiar((x) => ({
+                          ...x,
+                          piezas: x.piezas.map((y, k) => (k === i ? { ...y, precio: Number(e.target.value.replace(/\D/g, "").slice(0, 8)) } : y)),
+                        }))
+                      }
+                    />
+                  </Campo>
+                  <Campo id={`pz-nota-${i}`} etiqueta="Tallas o nota">
+                    <input
+                      id={`pz-nota-${i}`}
+                      className="campo"
+                      value={pz.nota}
+                      maxLength={80}
+                      placeholder="S, M, L"
+                      onChange={(e) => cambiar((x) => ({ ...x, piezas: x.piezas.map((y, k) => (k === i ? { ...y, nota: e.target.value } : y)) }))}
+                    />
+                  </Campo>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-6 text-[15px]">
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 accent-[#ee1c25]"
+                      checked={pz.agotada}
+                      onChange={(e) => cambiar((x) => ({ ...x, piezas: x.piezas.map((y, k) => (k === i ? { ...y, agotada: e.target.checked } : y)) }))}
+                    />
+                    Agotada
+                  </label>
+                  <button
+                    type="button"
+                    className="enlace inline-flex min-h-11 cursor-pointer items-center text-humo"
+                    onClick={() => cambiar((x) => ({ ...x, piezas: x.piezas.filter((_, k) => k !== i) }))}
+                  >
+                    Quitar
+                  </button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <SubirFoto
+          etiqueta="Agregar pieza"
+          activo={fotos}
+          alSubir={(f) => cambiar((x) => ({ ...x, piezas: [...x.piezas, { foto: f, nombre: "", precio: 0, nota: "", agotada: false }] }))}
+        />
+        {c.piezas.some((pz) => !pz.nombre.trim()) && <p className="text-sm text-rojo">Ponle nombre a cada pieza; las que no tengan nombre no se guardan.</p>}
       </Seccion>
 
       <Seccion titulo="Lookbook" ayuda="Si la lista está vacía, la página muestra los looks de Cromo. La descripción sale debajo de cada foto.">
