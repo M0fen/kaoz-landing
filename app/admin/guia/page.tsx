@@ -34,12 +34,19 @@ export default async function Guia() {
       <p className="mt-4 text-lg leading-relaxed text-tiza/85">
         Los pasos 1 a 3 se hacen una sola vez, en el computador con Windows desde el que transmites. El paso 4 es lo de cada directo.
       </p>
+      <p className="mt-3 border-l-4 border-rojo pl-4 text-lg leading-relaxed text-tiza/85">
+        En tu computador ya quedaron listos los pasos 2 y 3: OBS, Streamer.bot y tu cuenta de Kick conectados. Si ya subiste las imágenes del
+        canal, solo te queda el paso 4.
+      </p>
 
       <Paso n={1} titulo="Arma tu canal">
         <p>
           Entra a <a className="enlace" href={KICK.url} target="_blank" rel="noopener noreferrer">kick.com</a> desde el navegador del computador
-          (no desde la app) y abre el panel de creador. Sube las imágenes de la carpeta <b>kick</b> del kit: foto de perfil, banner e imagen de
-          canal desconectado.
+          (no desde la app) y abre el panel de creador. Descarga el{" "}
+          <a className="enlace" href="/kit/doble-eme-kit-kick.zip" download>
+            kit de Doble Eme
+          </a>
+          , descomprímelo y sube las imágenes de la carpeta <b>kick</b>: foto de perfil, banner e imagen de canal desconectado.
         </p>
         <p>En la parte de abajo del canal, crea un panel por cada imagen <b>kick-panel</b> y pega su texto:</p>
         <div className="space-y-3">
@@ -90,15 +97,22 @@ export default async function Guia() {
       <Paso n={3} titulo="Tres cosas a mano, una sola vez">
         <ol className="list-decimal space-y-2 pl-5">
           <li>
-            En OBS, doble clic en <b>Cámara mesa</b> y en <b>Cámara cara</b> y elige tu cámara en cada una. En <b>Juego</b>, elige el juego
-            cuando vayas a jugar. Si OBS ofrece un asistente de configuración al abrir, dile que no.
+            En OBS, doble clic en <b>Cámara mesa</b> y en <b>Cámara cara</b> y elige tu cámara en cada una (si tienes una sola, ponla en
+            las dos). En <b>Juego</b>, elige el juego cuando vayas a jugar. Si OBS ofrece un asistente de configuración al abrir, dile que no.
           </li>
           <li>
             En Streamer.bot, primero dale Login abajo a la izquierda e inicia sesión en la web de Streamer.bot (Kick no conecta sin eso).
             Luego entra a Platforms, Kick, y en Broadcaster Account dale Log In para autorizar tu cuenta de Kick. Después, en
             Servers/Clients, abre WebSocket Server, marca Auto Start y dale Start Server.
           </li>
-          <li>Prueba una escena con chat de ejemplo: abre el enlace de Taller de abajo y agrégale ?demo=1 al final.</li>
+          <li>
+            En la{" "}
+            <a className="enlace" href="https://streamer.bot/user/integrations/kick" target="_blank" rel="noopener noreferrer">
+              web de Streamer.bot, en Kick
+            </a>
+            , dale Connect Kick hasta que diga Active. Para probar, en esa misma página elige Send a test event, Chat message, y dale Send:
+            el mensaje tiene que salir en el overlay de OBS. No se publica en Kick.
+          </li>
         </ol>
         <details className="border border-tiza/20 p-4">
           <summary className="cursor-pointer text-[15px] font-semibold">Si el instalador no funciona: armar OBS a mano</summary>
@@ -124,7 +138,10 @@ export default async function Guia() {
 
       <Paso n={4} titulo="En cada directo">
         <ol className="list-decimal space-y-2 pl-5">
-          <li>Doble clic en <b>Empezar directo</b>, en el escritorio. Abre Streamer.bot, OBS y este panel.</li>
+          <li>
+            Cierra las videollamadas y apps que usen la cámara: solo puede estar en una app a la vez. Luego, doble clic en{" "}
+            <b>Empezar directo</b>, en el escritorio. Abre Streamer.bot, OBS y este panel.
+          </li>
           <li>
             En el <Link className="enlace" href="/admin">panel</Link>, escribe el tema de hoy y toca <b>Estoy en vivo</b>.
           </li>
@@ -139,7 +156,14 @@ export default async function Guia() {
 
       <Paso n={5} titulo="Si algo falla">
         <ul className="list-disc space-y-2 pl-5">
-          <li>No aparece el chat: Streamer.bot está cerrado o el WebSocket Server no está encendido.</li>
+          <li>
+            No aparece el chat: Streamer.bot está cerrado, el WebSocket Server no está encendido o en la web de Streamer.bot Kick no dice
+            Active. Si Streamer.bot muestra un aviso amarillo de Kick, dale clic y vuelve a conectar Kick.
+          </li>
+          <li>
+            La cámara se ve negra: ciérrala en las otras apps. Si sigue negra, en OBS abre sus propiedades y dale Desactivar y luego
+            Activar.
+          </li>
           <li>Las alertas no suenan: en la fuente de navegador falta marcar «Controlar audio desde OBS».</li>
           <li>Una escena se ve vieja: en sus propiedades, dale «Actualizar caché de la página actual».</li>
           <li>La página no te muestra en vivo: toca «Estoy en vivo» en el panel.</li>
