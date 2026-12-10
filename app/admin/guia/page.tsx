@@ -94,8 +94,9 @@ export default async function Guia() {
             cuando vayas a jugar. Si OBS ofrece un asistente de configuración al abrir, dile que no.
           </li>
           <li>
-            En Streamer.bot, entra a Platforms, luego a Kick, y conecta tu cuenta. Después, en Servers/Clients, abre WebSocket Server, marca
-            Auto Start y dale Start Server.
+            En Streamer.bot, primero dale Login abajo a la izquierda e inicia sesión en la web de Streamer.bot (Kick no conecta sin eso).
+            Luego entra a Platforms, Kick, y en Broadcaster Account dale Log In para autorizar tu cuenta de Kick. Después, en
+            Servers/Clients, abre WebSocket Server, marca Auto Start y dale Start Server.
           </li>
           <li>Prueba una escena con chat de ejemplo: abre el enlace de Taller de abajo y agrégale ?demo=1 al final.</li>
         </ol>
