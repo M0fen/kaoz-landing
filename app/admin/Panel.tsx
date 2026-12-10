@@ -119,8 +119,8 @@ export function Panel({
 
       {!almacenamiento && (
         <p className="mt-8 border-l-4 border-rojo bg-[#140405] p-4 text-[15px] leading-relaxed">
-          Puedes revisar el panel, pero todavía no guarda: falta conectar Upstash Redis (gratis) en Vercel, en la pestaña
-          Storage del proyecto.
+          Puedes revisar el panel, pero todavía no guarda: falta conectar Vercel Blob en Vercel, en la pestaña Storage del
+          proyecto.
         </p>
       )}
 

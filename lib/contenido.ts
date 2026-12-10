@@ -1,5 +1,7 @@
-// Contenido editable desde /admin. Se guarda como un solo JSON en Upstash Redis (plan gratis,
-// conectado desde Vercel > Storage). Si no hay almacenamiento, la página usa estos valores base.
+// Contenido editable desde /admin. Se guarda como un solo JSON en Vercel Blob (el mismo almacenamiento
+// de las fotos) o, si está conectado, en Upstash Redis. Sin almacenamiento, la página usa estos valores base.
+import { BlobNotFoundError, head, put } from "@vercel/blob";
+import { unstable_cache } from "next/cache";
 import type { Foto } from "./cromo";
 
 export type Turno = { dia: string; hora: string; que: string };
@@ -46,12 +48,39 @@ function redis() {
 export const vivoManual = (c: Contenido) => Boolean(c.vivoHasta) && new Date(c.vivoHasta).getTime() > Date.now();
 export const pesos = (n: number) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n);
 
-export const almacenamientoListo = () => redis() !== null;
 export const fotosListas = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+export const almacenamientoListo = () => redis() !== null || fotosListas();
+
+// En Blob, head() pregunta a la API (no al caché del CDN) y uploadedAt cambia con cada guardado,
+// así que la URL con ?v= siempre trae la última versión. null = todavía no se ha guardado nada.
+const RUTA_BLOB = "panel/contenido.json";
+
+async function leerBlob(): Promise<unknown> {
+  try {
+    const { url, uploadedAt } = await head(RUTA_BLOB);
+    const res = await fetch(`${url}?v=${uploadedAt.getTime()}`);
+    if (!res.ok) throw new Error(`Blob respondió ${res.status}`);
+    return await res.json();
+  } catch (e) {
+    if (e instanceof BlobNotFoundError) return null;
+    throw e;
+  }
+}
+
+// Los errores no se guardan en caché: si Blob falla, se reintenta en la siguiente visita.
+const leerBlobEnCache = unstable_cache(leerBlob, ["doble-eme-contenido"], { revalidate: 300, tags: ["contenido"] });
 
 export async function leerContenido({ fresco = false } = {}): Promise<Contenido> {
   const r = redis();
-  if (!r) return CONTENIDO_BASE;
+  if (!r) {
+    if (!fotosListas()) return CONTENIDO_BASE;
+    try {
+      const datos = fresco ? await leerBlob() : await leerBlobEnCache();
+      return datos ? normalizar(datos) : CONTENIDO_BASE;
+    } catch {
+      return CONTENIDO_BASE;
+    }
+  }
   try {
     const res = await fetch(`${r.url}/get/${encodeURIComponent(CLAVE)}`, {
       headers: { Authorization: `Bearer ${r.token}` },
@@ -67,7 +96,17 @@ export async function leerContenido({ fresco = false } = {}): Promise<Contenido>
 
 export async function guardarContenido(c: Contenido) {
   const r = redis();
-  if (!r) throw new Error("Falta conectar el almacenamiento (Upstash Redis) en Vercel.");
+  if (!r) {
+    if (!fotosListas()) throw new Error("Falta conectar el almacenamiento (Vercel Blob) en Vercel.");
+    await put(RUTA_BLOB, JSON.stringify(c), {
+      access: "public",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: "application/json",
+      cacheControlMaxAge: 60,
+    });
+    return;
+  }
   const res = await fetch(`${r.url}/set/${encodeURIComponent(CLAVE)}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${r.token}` },

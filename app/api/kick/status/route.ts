@@ -7,7 +7,7 @@ export async function GET() {
   try {
     const estado = await estadoCanal();
     if (!estado.configurado || !estado.enVivo) {
-      const manual = vivoManual(await leerContenido({ fresco: true }));
+      const manual = vivoManual(await leerContenido());
       if (manual) return Response.json({ ...estado, enVivo: true, manual: true }, { headers: cabeceras });
     }
     return Response.json(estado, { headers: cabeceras });
