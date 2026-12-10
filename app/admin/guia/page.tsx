@@ -54,6 +54,19 @@ export default async function Guia() {
       </Paso>
 
       <Paso n={2} titulo="Instala todo con un doble clic">
+        <div className="border-l-4 border-rojo pl-4">
+          <p className="font-semibold text-tiza">Antes: el código de Kick</p>
+          <p className="mt-1">
+            Para mostrar la clave de transmisión, Kick pide un código de 6 números de una app de autenticación del celular. Si nunca la
+            activaste: instala Google Authenticator, entra a{" "}
+            <a className="enlace" href="https://kick.com/settings/security" target="_blank" rel="noopener noreferrer">
+              kick.com/settings/security
+            </a>
+            , toca Enable 2FA, escanea el código QR con la app y escribe los 6 números. Si ya estaba activa, abre la app donde la tengas
+            (Google Authenticator, Microsoft Authenticator o Authy) y busca «Kick». Si el código no sirve, revisa que la hora del celular
+            esté bien.
+          </p>
+        </div>
         <ol className="list-decimal space-y-2 pl-5">
           <li>
             Descarga el{" "}
