@@ -149,7 +149,7 @@ export default async function Guia() {
           <li>Cambia de escena según lo que hagas: Taller para coser, Probador para charlar, Partida para jugar, Cambio de hilo para las pausas.</li>
           <li>Para cerrar, pasa a Remate, despídete y detén la transmisión.</li>
           <li>
-            En el panel, toca <b>Terminé el directo</b>.
+            En el panel, toca <b>Terminé el directo</b>. Luego cierra OBS y Streamer.bot, así el próximo «Empezar directo» los abre limpios.
           </li>
         </ol>
       </Paso>
@@ -164,6 +164,7 @@ export default async function Guia() {
             La cámara se ve negra: ciérrala en las otras apps. Si sigue negra, en OBS abre sus propiedades y dale Desactivar y luego
             Activar.
           </li>
+          <li>OBS avisa que ya está abierto: toca Salir, ya lo tienes abierto. Pasa si le das a «Empezar directo» sin haberlo cerrado.</li>
           <li>Las alertas no suenan: en la fuente de navegador falta marcar «Controlar audio desde OBS».</li>
           <li>Una escena se ve vieja: en sus propiedades, dale «Actualizar caché de la página actual».</li>
           <li>La página no te muestra en vivo: toca «Estoy en vivo» en el panel.</li>
