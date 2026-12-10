@@ -113,6 +113,13 @@ export default async function Guia() {
             , dale Connect Kick hasta que diga Active. Para probar, en esa misma página elige Send a test event, Chat message, y dale Send:
             el mensaje tiene que salir en el overlay de OBS. No se publica en Kick.
           </li>
+          <li>
+            Para leer tu chat dentro de OBS: en OBS, Paneles, Paneles de navegador personalizados. Escribe Chat como nombre, pega esta
+            dirección y dale Aplicar. Ahí solo se lee; para escribir, usa kick.com o el celular.
+            <div className="mt-3">
+              <Copiar titulo="Chat de Kick para OBS" texto="https://kick.com/popout/dobleemekaoz/chat" />
+            </div>
+          </li>
         </ol>
         <details className="border border-tiza/20 p-4">
           <summary className="cursor-pointer text-[15px] font-semibold">Si el instalador no funciona: armar OBS a mano</summary>
