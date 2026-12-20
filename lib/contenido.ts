@@ -5,6 +5,8 @@ import { unstable_cache } from "next/cache";
 import type { Foto } from "./cromo";
 
 export type Turno = { dia: string; hora: string; que: string };
+/** Tarjeta que el panel manda al overlay por unos segundos. */
+export type Pantalla = { id: string; tipo: "redes" | "encargos" | "horario" | "pieza" | "mensaje"; pieza?: number; texto?: string; hasta: string };
 export type Pieza = { foto: Foto; nombre: string; precio: number; nota: string; agotada: boolean };
 export type Contenido = {
   tema: string;
@@ -19,6 +21,8 @@ export type Contenido = {
   piezas: Pieza[];
   /** «Estoy en vivo» manual: fecha ISO hasta la que la página la muestra en vivo. */
   vivoHasta: string;
+  /** Tarjeta en el overlay (redes, encargos, horario, una pieza o un mensaje corto). */
+  pantalla: Pantalla | null;
   actualizado?: string;
 };
 
@@ -35,6 +39,7 @@ export const CONTENIDO_BASE: Contenido = {
   portada: [],
   piezas: [],
   vivoHasta: "",
+  pantalla: null,
 };
 
 const CLAVE = "doble-eme:contenido";
@@ -133,6 +138,23 @@ export function fotoValida(v: unknown): Foto | null {
   return { src, w, h, alt: txt(f.alt, 140) || "Look de Doble Eme" };
 }
 
+const TIPOS_PANTALLA = ["redes", "encargos", "horario", "pieza", "mensaje"] as const;
+
+function pantallaValida(v: unknown): Pantalla | null {
+  const p = obj(v);
+  const tipo = TIPOS_PANTALLA.find((t) => t === p.tipo);
+  const hasta = String(p.hasta ?? "");
+  if (!tipo || !/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(hasta)) return null;
+  const pieza = Math.round(Number(p.pieza));
+  return {
+    id: txt(p.id, 40) || hasta,
+    tipo,
+    ...(tipo === "pieza" && pieza >= 0 && pieza < 24 ? { pieza } : {}),
+    ...(tipo === "mensaje" ? { texto: txt(p.texto, 60) } : {}),
+    hasta,
+  };
+}
+
 export function normalizar(v: unknown): Contenido {
   const x = obj(v);
   const anuncio = obj(x.anuncio);
@@ -170,6 +192,7 @@ export function normalizar(v: unknown): Contenido {
       .filter((p): p is Pieza => p !== null)
       .slice(0, 24),
     vivoHasta: /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(String(x.vivoHasta ?? "")) ? String(x.vivoHasta) : "",
+    pantalla: pantallaValida(x.pantalla),
     actualizado: typeof x.actualizado === "string" ? x.actualizado.slice(0, 40) : undefined,
   };
 }

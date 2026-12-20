@@ -61,6 +61,7 @@ export function useKickEnVivo({ demo = false, clave = "", debug = false, maxMens
     setCola((c) => [...c, a].slice(-20));
   }, []);
   const quitarAlerta = useCallback((id: string) => setCola((c) => c.filter((a) => a.id !== id)), []);
+  const vaciarCola = useCallback(() => setCola([]), []);
 
   useEffect(() => {
     if (demo) return iniciarDemo(agregarMensaje, agregarAlerta, setEstado);
@@ -101,7 +102,7 @@ export function useKickEnVivo({ demo = false, clave = "", debug = false, maxMens
     };
   }, [demo, clave, debug, sb, sbClave, agregarMensaje, agregarAlerta]);
 
-  return { mensajes, cola, quitarAlerta, estado };
+  return { mensajes, cola, quitarAlerta, vaciarCola, estado };
 }
 
 /* ── Modo demo (?demo=1): mensajes y alertas falsas para ubicar todo en OBS ── */
@@ -115,6 +116,9 @@ const TEXTOS = [
   "quiero la chaqueta amarilla de Cromo",
   "¿qué máquina usas?",
   "esa costura en zigzag 👌",
+  "!piezas",
+  "me encanta cómo queda el cuello",
+  "!redes",
 ];
 const ALERTAS_DEMO: Omit<Alerta, "id" | "ts">[] = [
   { tipo: "seguidor", usuario: "hilo_rojo" },

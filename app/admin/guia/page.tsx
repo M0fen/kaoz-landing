@@ -39,18 +39,18 @@ export default async function Guia() {
         canal, solo te queda el paso 4.
       </p>
       <section className="mt-6 border-l-4 border-rojo bg-[#140405] p-4 text-lg leading-relaxed text-tiza/85">
-        <p className="font-semibold text-tiza">¿El directo va con lag? Arréglalo así:</p>
+        <p className="font-semibold text-tiza">¿Lag, o la cámara se pone negra al cambiar de escena? Arréglalo así:</p>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li>Termina el directo y cierra OBS.</li>
           <li>
             Descarga{" "}
-            <a className="enlace" href="/kit/doble-eme-arreglar-lag.zip" download>
-              Arreglar lag
+            <a className="enlace" href="/kit/doble-eme-arreglar-obs.zip" download>
+              Arreglar OBS
             </a>
             , ábrelo y dale Extraer todo.
           </li>
           <li>
-            Doble clic en «Arreglar lag Doble Eme». Si Windows avisa, toca Más información y Ejecutar de todas formas. Al terminar, OBS
+            Doble clic en «Arreglar OBS Doble Eme». Si Windows avisa, toca Más información y Ejecutar de todas formas. Al terminar, OBS
             se abre solo, ya ajustado.
           </li>
         </ol>
@@ -114,8 +114,8 @@ export default async function Guia() {
       <Paso n={3} titulo="Tres cosas a mano, una sola vez">
         <ol className="list-decimal space-y-2 pl-5">
           <li>
-            En OBS, doble clic en <b>Cámara mesa</b> y en <b>Cámara cara</b> y elige tu cámara en cada una (si tienes una sola, ponla en
-            las dos). En <b>Juego</b>, elige el juego cuando vayas a jugar. Si OBS ofrece un asistente de configuración al abrir, dile que no.
+            En OBS, doble clic en <b>Cámara mesa</b> y elige tu cámara. Si tienes una segunda cámara, elígela en <b>Cámara cara</b>; si
+            no, déjala vacía y corre Arreglar OBS, que usa la misma cámara en todas las escenas. En <b>Juego</b>, elige el juego cuando vayas a jugar. Si OBS ofrece un asistente de configuración al abrir, dile que no.
           </li>
           <li>
             En Streamer.bot, primero dale Login abajo a la izquierda e inicia sesión en la web de Streamer.bot (Kick no conecta sin eso).
