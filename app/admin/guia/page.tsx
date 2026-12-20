@@ -131,7 +131,7 @@ export default async function Guia() {
               </a>{" "}
               y en OBS ve a Colección de escenas, Importar. La transición es de tipo Stinger con el archivo doble-eme-stinger.webm, punto de
               transición 600 ms. En Ajustes, Emisión, elige Personalizado y pega la URL y la clave de Kick. En Ajustes, Salida: 1920 × 1080,
-              60 fps, 6000 kbps.
+              30 fps, 4500 kbps.
             </p>
             <p>Cada escena es una fuente de Navegador de 1920 × 1080 con «Controlar audio desde OBS» marcado:</p>
             <div className="space-y-3">
@@ -163,6 +163,16 @@ export default async function Guia() {
 
       <Paso n={5} titulo="Si algo falla">
         <ul className="list-disc space-y-2 pl-5">
+          <li>
+            El directo va con lag: termina el directo, cierra OBS, descarga{" "}
+            <a className="enlace" href="/kit/doble-eme-arreglar-lag.zip" download>
+              Arreglar lag
+            </a>
+            , descomprímelo y dale doble clic a <b>Arreglar lag Doble Eme</b>, igual que con el instalador. Deja el directo a 30 fps y
+            4500 kbps, con la tasa automática de OBS por si el internet se congestiona, pone las cámaras a 1080p y apaga los overlays que no
+            están al aire. Si sigue: conecta el computador por cable, revisa en speedtest.net que la subida sea de al menos 7 Mbps, limita
+            los FPS del juego a 60 y no transmitas a otras plataformas al mismo tiempo.
+          </li>
           <li>
             No aparece el chat: Streamer.bot está cerrado, el WebSocket Server no está encendido o en la web de Streamer.bot Kick no dice
             Active. Si Streamer.bot muestra un aviso amarillo de Kick, dale clic y vuelve a conectar Kick.

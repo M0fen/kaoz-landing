@@ -83,7 +83,10 @@
    "uuid": "b33edf2e-63ce-4ce5-aed1-0be44f68a68c",
    "id": "dshow_input",
    "versioned_id": "dshow_input",
-   "settings": {},
+   "settings": {
+    "res_type": 1,
+    "resolution": "1920x1080"
+   },
    "mixers": 255,
    "sync": 0,
    "flags": 0,
@@ -107,7 +110,10 @@
    "uuid": "bc74d730-596a-4e00-b73c-4d16c6c92c6c",
    "id": "dshow_input",
    "versioned_id": "dshow_input",
-   "settings": {},
+   "settings": {
+    "res_type": 1,
+    "resolution": "1920x1080"
+   },
    "mixers": 255,
    "sync": 0,
    "flags": 0,
@@ -161,7 +167,7 @@
     "height": 1080,
     "reroute_audio": true,
     "restart_when_active": true,
-    "shutdown": false
+    "shutdown": true
    },
    "mixers": 255,
    "sync": 0,
@@ -192,7 +198,7 @@
     "height": 1080,
     "reroute_audio": true,
     "restart_when_active": false,
-    "shutdown": false
+    "shutdown": true
    },
    "mixers": 255,
    "sync": 0,
@@ -223,7 +229,7 @@
     "height": 1080,
     "reroute_audio": true,
     "restart_when_active": false,
-    "shutdown": false
+    "shutdown": true
    },
    "mixers": 255,
    "sync": 0,
@@ -254,7 +260,7 @@
     "height": 1080,
     "reroute_audio": true,
     "restart_when_active": false,
-    "shutdown": false
+    "shutdown": true
    },
    "mixers": 255,
    "sync": 0,
@@ -285,7 +291,7 @@
     "height": 1080,
     "reroute_audio": true,
     "restart_when_active": false,
-    "shutdown": false
+    "shutdown": true
    },
    "mixers": 255,
    "sync": 0,
@@ -316,7 +322,7 @@
     "height": 1080,
     "reroute_audio": true,
     "restart_when_active": false,
-    "shutdown": false
+    "shutdown": true
    },
    "mixers": 255,
    "sync": 0,
