@@ -38,6 +38,23 @@ export default async function Guia() {
         En tu computador ya quedaron listos los pasos 2 y 3: OBS, Streamer.bot y tu cuenta de Kick conectados. Si ya subiste las imágenes del
         canal, solo te queda el paso 4.
       </p>
+      <section className="mt-6 border-l-4 border-rojo bg-[#140405] p-4 text-lg leading-relaxed text-tiza/85">
+        <p className="font-semibold text-tiza">¿El directo va con lag? Arréglalo así:</p>
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          <li>Termina el directo y cierra OBS.</li>
+          <li>
+            Descarga{" "}
+            <a className="enlace" href="/kit/doble-eme-arreglar-lag.zip" download>
+              Arreglar lag
+            </a>
+            , ábrelo y dale Extraer todo.
+          </li>
+          <li>
+            Doble clic en «Arreglar lag Doble Eme». Si Windows avisa, toca Más información y Ejecutar de todas formas. Al terminar, OBS
+            se abre solo, ya ajustado.
+          </li>
+        </ol>
+      </section>
 
       <Paso n={1} titulo="Arma tu canal">
         <p>
@@ -163,16 +180,6 @@ export default async function Guia() {
 
       <Paso n={5} titulo="Si algo falla">
         <ul className="list-disc space-y-2 pl-5">
-          <li>
-            El directo va con lag: termina el directo, cierra OBS, descarga{" "}
-            <a className="enlace" href="/kit/doble-eme-arreglar-lag.zip" download>
-              Arreglar lag
-            </a>
-            , descomprímelo y dale doble clic a <b>Arreglar lag Doble Eme</b>, igual que con el instalador. Deja el directo a 30 fps y
-            4500 kbps, con la tasa automática de OBS por si el internet se congestiona, pone las cámaras a 1080p y apaga los overlays que no
-            están al aire. Si sigue: conecta el computador por cable, revisa en speedtest.net que la subida sea de al menos 7 Mbps, limita
-            los FPS del juego a 60 y no transmitas a otras plataformas al mismo tiempo.
-          </li>
           <li>
             No aparece el chat: Streamer.bot está cerrado, el WebSocket Server no está encendido o en la web de Streamer.bot Kick no dice
             Active. Si Streamer.bot muestra un aviso amarillo de Kick, dale clic y vuelve a conectar Kick.

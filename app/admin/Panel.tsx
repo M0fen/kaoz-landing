@@ -141,6 +141,24 @@ export function Panel({
         </button>
       </section>
 
+      <section className="mt-6 border-l-4 border-rojo bg-[#140405] p-4 text-[15px] leading-relaxed">
+        <p className="font-semibold">¿El directo va con lag?</p>
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          <li>Termina el directo y cierra OBS.</li>
+          <li>
+            Descarga{" "}
+            <a className="enlace" href="/kit/doble-eme-arreglar-lag.zip" download>
+              Arreglar lag
+            </a>
+            , ábrelo y dale Extraer todo.
+          </li>
+          <li>
+            Doble clic en «Arreglar lag Doble Eme». Si Windows avisa, toca Más información y Ejecutar de todas formas. Al terminar, OBS
+            se abre solo, ya ajustado.
+          </li>
+        </ol>
+      </section>
+
       <Seccion titulo="Directo">
         <Campo id="tema" etiqueta="Tema de hoy" ayuda="Sale en la barra del overlay. Si lo dejas vacío, sale el nombre de la escena.">
           <input
