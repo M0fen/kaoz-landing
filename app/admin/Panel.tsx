@@ -115,6 +115,9 @@ export function Panel({
           <a className="enlace inline-flex min-h-11 items-center whitespace-nowrap" href="/admin/guia">
             Guía de Kick
           </a>
+          <a className="enlace inline-flex min-h-11 items-center whitespace-nowrap" href="/admin/taller">
+            Taller de moldes
+          </a>
           {!abierto && (
             <form action={salir}>
               <button type="submit" className="enlace inline-flex min-h-11 cursor-pointer items-center">
