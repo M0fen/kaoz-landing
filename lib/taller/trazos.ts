@@ -151,6 +151,12 @@ const dentro = (q: P[], m: P) => { let d = false; for (let i = 0, j = q.length -
  * enderezada para que su flecha de hilo quede a plomo. Lo demás (trazos sueltos) se devuelve junto.
  */
 export function porPiezas(els: Trazo[]): { piezas: Molde[]; sueltos: Trazo[] } {
+  const { grupos, sueltos } = gruposDe(els);
+  return { piezas: grupos.map(moldeDe), sueltos };
+}
+
+/** Cada pieza cerrada con lo que tiene adentro; lo que no cae en ninguna queda suelto. */
+export function gruposDe(els: Trazo[]): { grupos: Trazo[][]; sueltos: Trazo[] } {
   const dib = els.filter((e) => e.t !== "foto"), cerr = dib.filter(cerrado).sort((a, b) => areaDe(a) - areaDe(b));
   const centro = (e: Trazo): P => { const c = caja({ ...e, m: 0 }); return [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2]; };
   const grupo = new Map<string, Trazo[]>(), sueltos: Trazo[] = [];
@@ -163,7 +169,11 @@ export function porPiezas(els: Trazo[]): { piezas: Molde[]; sueltos: Trazo[] } {
     while (m && !grupo.has(m.id)) m = madre(m);
     if (m) grupo.get(m.id)!.push(e); else sueltos.push(e);
   }
-  const piezas = [...grupo.values()].map((g): Molde => {
+  return { grupos: [...grupo.values()], sueltos };
+}
+
+function moldeDe(g: Trazo[]): Molde {
+  {
     const hilo = g.find((e) => e.f === "hilo");
     let giro = hilo ? (Math.atan2(hilo.p[2] - hilo.p[0], hilo.p[3] - hilo.p[1]) * 180) / Math.PI : 0;
     if (giro > 90) giro -= 180; else if (giro <= -90) giro += 180;
@@ -172,6 +182,30 @@ export function porPiezas(els: Trazo[]): { piezas: Molde[]; sueltos: Trazo[] } {
     for (const e of g) { const c = caja(e); for (const [x, y] of [[c[0], c[1]], [c[2], c[1]], [c[2], c[3]], [c[0], c[3]]]) { const X = cx + (x - cx) * Math.cos(r) - (y - cy) * Math.sin(r), Y = cy + (x - cx) * Math.sin(r) + (y - cy) * Math.cos(r); x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y); } }
     x0 -= 4; y0 -= 4; x1 += 4; y1 += 4;
     return { nombre: "", ancho: x1 - x0, alto: y1 - y0, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${f(x1 - x0)}" height="${f(y1 - y0)}" viewBox="${f(x0)} ${f(y0)} ${f(x1 - x0)} ${f(y1 - y0)}"><g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="rotate(${giro.toFixed(2)} ${f(cx)} ${f(cy)})">${g.map(comoSvg).join("")}</g></svg>` };
-  });
-  return { piezas, sueltos };
+  }
+}
+
+/** Una copia del grupo con ids nuevos, corrida para que su centro quede en m. */
+export function copiaEn(g: Trazo[], m: P): Trazo[] {
+  const c = caja({ ...g[0], m: 0 }), dx = m[0] - (c[0] + c[2]) / 2, dy = m[1] - (c[1] + c[3]) / 2;
+  return g.map((e, i) => ({ ...e, id: `${Date.now()}${i}${Math.round(Math.random() * 999)}`, p: esCaja(e) ? [e.p[0] + dx, e.p[1] + dy, e.p[2], e.p[3]] : e.p.map((n, j) => Math.round((n + (j % 2 ? dy : dx)) * 10) / 10) }));
+}
+
+/**
+ * El borde de un trazo que queda bajo el punto m, para casar costuras: en una pieza es el lado entre dos esquinas
+ * (se extiende mientras el contorno no quiebre más de 28°); en lo demás, el trazo entero.
+ */
+export function bordeEn(e: Trazo, m: P): { p: P[]; l: number } {
+  const q = puntos(e);
+  if (!cerrado(e) || q.length < 3) return { p: q, l: largo(e) };
+  const n = q.length, seg = (i: number): [P, P] => [q[((i % n) + n) % n], q[(((i + 1) % n) + n) % n]];
+  let cual = 0, min = Infinity;
+  for (let i = 0; i < n; i++) { const [a, b] = seg(i), l = d2(a, b) || 1, t = Math.max(0, Math.min(1, ((m[0] - a[0]) * (b[0] - a[0]) + (m[1] - a[1]) * (b[1] - a[1])) / (l * l))), d = d2(m, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); if (d < min) { min = d; cual = i; } }
+  const quiebre = (i: number) => { const [a, b] = seg(i), [, c] = seg(i + 1), u = Math.atan2(b[1] - a[1], b[0] - a[0]), w = Math.atan2(c[1] - b[1], c[0] - b[0]); let d = Math.abs(u - w); if (d > Math.PI) d = 2 * Math.PI - d; return d > (28 * Math.PI) / 180; };
+  let ini = cual, fin = cual, pasos = 0;
+  while (pasos++ < n && !quiebre(ini - 1) && ((ini - 1 - fin) % n + n) % n !== 0) ini--;
+  while (pasos++ < 2 * n && !quiebre(fin) && ((fin + 1 - ini) % n + n) % n !== 0) fin++;
+  const out: P[] = [seg(ini)[0]];
+  for (let i = ini; i <= fin; i++) out.push(seg(i)[1]);
+  return { p: out, l: out.reduce((s, a, i) => (i ? s + d2(a, out[i - 1]) : 0), 0) };
 }

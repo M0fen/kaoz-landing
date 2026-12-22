@@ -14,7 +14,8 @@ export type PiezaCorte = {
 export type Opciones = { ancho: number; doblada: boolean; sep: number; direccion: boolean; girar: boolean };
 export type Puesto = { pieza: number; u: number; v: number; giro: Giro; espejo: boolean; w: number; h: number };
 export type Plan = { puestos: Puesto[]; largo: number; util: number; fuera: number[]; area: number };
-export type Pedido = { p: PiezaCorte; n: number; doblez: boolean };
+/** acostada: el hilo de esa pieza viene atravesado en el molde, así que entra girada un cuarto de vuelta. */
+export type Pedido = { p: PiezaCorte; n: number; doblez: boolean; acostada?: boolean };
 
 const lienzoDe = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 const imagen = (svg: string) => {
@@ -157,10 +158,10 @@ export function acomodar(pedido: Pedido[], o: Opciones, ms = 450): Plan {
   type Copia = { p: PiezaCorte; caras: Cara[]; doblez: boolean };
   const copias: Copia[] = [], fuera: number[] = [];
   let area = 0;
-  for (const { p, n, doblez } of pedido) {
+  for (const { p, n, doblez, acostada } of pedido) {
     const alDoblez = doblez && o.doblada, veces = alDoblez || !o.doblada ? n : Math.ceil(n / 2);
     // Al doblez: el lado recto de la pieza va contra el doblez (el borde de arriba del plano); si hace falta se voltea, que al doblez da igual
-    const caras = (alDoblez ? [cara(p, 0, p.lado === -1, g)] : giros.map((x) => cara(p, x, false, g))).filter((c) => c.w - 2 * g <= Wc);
+    const caras = (alDoblez ? [cara(p, 0, p.lado === -1, g)] : giros.map((x) => cara(p, acostada ? (((x + 90) % 360) as Giro) : x, false, g))).filter((c) => c.w - 2 * g <= Wc);
     if (veces && !caras.length) { fuera.push(p.id); continue; }
     for (let i = 0; i < veces; i++) { copias.push({ p, caras, doblez: alDoblez }); area += p.area; }
   }
@@ -276,8 +277,10 @@ export function enTela(plan: Plan, k: number, X: number, Y: number) {
 
 /** El plano a tamaño real, para imprimir en plotter y cortar encima. Cada pieza se vuelve a dibujar fina desde el molde. */
 export async function marcador(piezas: PiezaCorte[], plan: Plan, o: Opciones, nombre: string) {
-  const { jsPDF } = await import("jspdf"), S = 3, M = 10, W = plan.util, L = plan.largo;
-  const doc = new jsPDF({ unit: "mm", format: [W + 2 * M, L + 2 * M + 8], orientation: W + 2 * M > L + 2 * M + 8 ? "l" : "p", compress: true });
+  // Un PDF no pasa de unos 5 m por hoja: los planos largos salen en varias hojas seguidas
+  const { jsPDF } = await import("jspdf"), S = 3, M = 10, W = plan.util, L = plan.largo, HOJA = 4800, hojas = Math.max(1, Math.ceil(L / HOJA));
+  const formato = (i: number): [number, number] => [W + 2 * M, Math.min(HOJA, L - i * HOJA) + 2 * M + 8];
+  const doc = new jsPDF({ unit: "mm", format: formato(0), orientation: formato(0)[0] > formato(0)[1] ? "l" : "p", compress: true });
   const finas = new Map<number, HTMLCanvasElement>();
   const fina = (p: PiezaCorte) => {
     let c = finas.get(p.id);
@@ -293,18 +296,22 @@ export async function marcador(piezas: PiezaCorte[], plan: Plan, o: Opciones, no
   };
   // Por franjas, para que quepa en la memoria de una tablet
   const franja = Math.max(200, Math.floor(9e6 / (W * S * S)));
-  for (let v0 = 0; v0 < L; v0 += franja) {
-    const alto = Math.min(franja, L - v0), c = lienzoDe(W * S, alto * S), x = c.getContext("2d")!;
-    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
-    for (const p of plan.puestos) {
-      if (p.v + p.h < v0 || p.v > v0 + alto) continue;
-      const pz = piezas.find((q) => q.id === p.pieza)!;
-      x.save(); x.scale(S, S); x.translate(0, -v0); poner(x, p, fina(pz), pz.ancho, pz.alto); x.restore();
+  for (let h = 0; h < hojas; h++) {
+    const desde = h * HOJA, largoH = Math.min(HOJA, L - desde);
+    if (h) doc.addPage(formato(h), formato(h)[0] > formato(h)[1] ? "l" : "p");
+    for (let v0 = desde; v0 < desde + largoH; v0 += franja) {
+      const alto = Math.min(franja, desde + largoH - v0), c = lienzoDe(W * S, alto * S), x = c.getContext("2d")!;
+      x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+      for (const p of plan.puestos) {
+        if (p.v + p.h < v0 || p.v > v0 + alto) continue;
+        const pz = piezas.find((q) => q.id === p.pieza)!;
+        x.save(); x.scale(S, S); x.translate(0, -v0); poner(x, p, fina(pz), pz.ancho, pz.alto); x.restore();
+      }
+      doc.addImage(c.toDataURL("image/jpeg", 0.9), "JPEG", M, M + v0 - desde, W, alto, undefined, "FAST");
     }
-    doc.addImage(c.toDataURL("image/jpeg", 0.9), "JPEG", M, M + v0, W, alto, undefined, "FAST");
+    doc.setDrawColor(0).setLineWidth(0.3).rect(M, M, W, largoH);
+    if (o.doblada) { doc.setDrawColor(238, 28, 37).setLineWidth(0.6).setLineDashPattern([4, 3], 0).line(M + W, M, M + W, M + largoH); doc.setLineDashPattern([], 0); doc.setTextColor(238, 28, 37).setFontSize(9).text("DOBLEZ", M + W - 1.5, M + 20, { angle: 90 }); }
+    doc.setTextColor(0).setFont("helvetica", "normal").setFontSize(9).text(`Doble Eme · ${nombre} · plano de corte a tamaño real · tela de ${o.ancho / 10} cm${o.doblada ? " doblada" : ""} · ${(L / 1000).toFixed(2).replace(".", ",")} m de largo${hojas > 1 ? ` · hoja ${h + 1} de ${hojas}, van una tras otra` : ""} · imprimir al 100 %`, M, M + largoH + 6);
   }
-  doc.setDrawColor(0).setLineWidth(0.3).rect(M, M, W, L);
-  if (o.doblada) { doc.setDrawColor(238, 28, 37).setLineWidth(0.6).setLineDashPattern([4, 3], 0).line(M + W, M, M + W, M + L); doc.setLineDashPattern([], 0); doc.setTextColor(238, 28, 37).setFontSize(9).text("DOBLEZ", M + W - 1.5, M + 20, { angle: 90 }); }
-  doc.setTextColor(0).setFont("helvetica", "normal").setFontSize(9).text(`Doble Eme · ${nombre} · plano de corte a tamaño real · tela de ${o.ancho / 10} cm${o.doblada ? " doblada" : ""} · ${(L / 1000).toFixed(2).replace(".", ",")} m de largo · imprimir al 100 %`, M, M + L + 6);
   doc.save(`Plano de corte ${nombre} tamaño real.pdf`.replace(/[^\p{L}\p{N} ._,-]/gu, ""));
 }

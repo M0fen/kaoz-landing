@@ -14,6 +14,7 @@ export default function Corte({ fuentes, nombre, cerrar }: { fuentes: Fuente[]; 
   const [error, setError] = useState("");
   const [cant, setCant] = useState<Record<number, number>>({});
   const [doblez, setDoblez] = useState<Record<number, boolean>>({});
+  const [acostada, setAcostada] = useState<Record<number, boolean>>({});
   const [o, setO] = useState<Opciones>({ ancho: 1500, doblada: false, sep: 10, direccion: false, girar: false });
   const [anchoTxt, setAnchoTxt] = useState("150");
   const [precio, setPrecio] = useState("");
@@ -42,7 +43,7 @@ export default function Corte({ fuentes, nombre, cerrar }: { fuentes: Fuente[]; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const auto = useMemo(() => (piezas ? acomodar(piezas.map((p) => ({ p, n: cant[p.id] ?? 0, doblez: Boolean(doblez[p.id]) })), o) : null), [piezas, cant, doblez, o]);
+  const auto = useMemo(() => (piezas ? acomodar(piezas.map((p) => ({ p, n: cant[p.id] ?? 0, doblez: Boolean(doblez[p.id]), acostada: Boolean(acostada[p.id]) })), o) : null), [piezas, cant, doblez, acostada, o]);
   const plan: Plan | null = useMemo(() => (auto && mano ? { ...auto, puestos: mano, largo: Math.max(0, ...mano.map((p) => p.v + p.h)) } : auto), [auto, mano]);
   const malos = useMemo(() => (plan && piezas && mano ? choques(plan.puestos, piezas, plan.util) : new Set<number>()), [plan, piezas, mano]);
   // El ancho de la tela llena el alto de la vista; si el largo no cabe, se recorre hacia la derecha
@@ -112,7 +113,6 @@ export default function Corte({ fuentes, nombre, cerrar }: { fuentes: Fuente[]; 
   };
   const real = async () => {
     if (!piezas || !plan) return;
-    if (plan.largo > 4900) return setError("El plano mide más de 4,9 m: a tamaño real no cabe en un solo PDF. Sepáralo en dos tandas de piezas.");
     setBajando("real"); setError("");
     try { await marcador(piezas, plan, o, nombre); } catch { setError("No se pudo armar el plano a tamaño real."); }
     setBajando("");
@@ -162,6 +162,7 @@ export default function Corte({ fuentes, nombre, cerrar }: { fuentes: Fuente[]; 
                     <button type="button" aria-label={`Una más de la pieza ${p.id}`} className="h-11 w-11 cursor-pointer border border-tiza/30 text-xl font-semibold" onClick={() => cambia(() => setCant({ ...cant, [p.id]: Math.min(12, (cant[p.id] ?? 0) + 1) }))}>+</button>
                   </div>
                   <label className="ml-10 mt-1 flex min-h-9 cursor-pointer items-center gap-2 text-[14px] text-humo"><input type="checkbox" className="h-4 w-4 accent-rojo" checked={Boolean(doblez[p.id])} onChange={(e) => alDoblez(p.id, e.target.checked)} />Es media pieza: va al doblez</label>
+                  <label className="ml-10 flex min-h-9 cursor-pointer items-center gap-2 text-[14px] text-humo"><input type="checkbox" className="h-4 w-4 accent-rojo" checked={Boolean(acostada[p.id])} onChange={(e) => cambia(() => setAcostada({ ...acostada, [p.id]: e.target.checked }))} />Su hilo va atravesado en el molde</label>
                 </li>
               ))}
             </ul>

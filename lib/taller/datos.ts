@@ -19,8 +19,10 @@ export const talla = (id: string) => TALLAS.find((t) => t.id === id) ?? TALLAS[4
 export type Perfil = { id: string; nombre: string; base: string; m: Cuerpo };
 export type Guardado = { id: string; nombre: string; diseno: string; perfil: string; o: Record<string, number | boolean | string>; sa: number; fecha: string };
 export type Ficha = { id: string; nombre: string; fecha: string };
-export type Doc = { perfiles: Perfil[]; disenos: Guardado[]; dibujos: Ficha[] };
-export const DOC_VACIO: Doc = { perfiles: [], disenos: [], dibujos: [] };
+/** Una pieza que ella guarda para reusar (un cuello, un bolsillo): la pieza con lo que tiene adentro. */
+export type PiezaGuardada = { id: string; nombre: string; els: Trazo[] };
+export type Doc = { perfiles: Perfil[]; disenos: Guardado[]; dibujos: Ficha[]; biblioteca: PiezaGuardada[] };
+export const DOC_VACIO: Doc = { perfiles: [], disenos: [], dibujos: [], biblioteca: [] };
 
 /** Medidas completas (mm) de un perfil o de una talla estándar. */
 export function medidasDe(doc: Doc, quien: string): { nombre: string; m: Cuerpo } {
@@ -50,6 +52,7 @@ export function docValido(v: unknown): Doc {
       return { id: id(o.id), nombre: txt(o.nombre, 40) || "Sin nombre", diseno: txt(o.diseno, 20), perfil: txt(o.perfil, 40), o: op, sa: Math.min(30, Math.max(0, Number(o.sa) || 0)), fecha: txt(o.fecha, 40) };
     }).filter((g) => DISENOS.some((d) => d.id === g.diseno)),
     dibujos: lista(x.dibujos).slice(0, 80).map((d) => ({ id: id(obj(d).id), nombre: txt(obj(d).nombre, 40) || "Sin nombre", fecha: txt(obj(d).fecha, 40) })),
+    biblioteca: lista(x.biblioteca).slice(0, 60).map((b) => ({ id: id(obj(b).id), nombre: txt(obj(b).nombre, 40) || "Pieza", els: lista(obj(b).els).slice(0, 300).map(trazoValido).filter((e) => e.t !== "foto" && e.p.length >= 2) })).filter((b) => b.els.length > 0),
   };
 }
 
@@ -62,20 +65,22 @@ export type Trazo = {
 };
 export type Dibujo = { nombre: string; elementos: Trazo[]; base: Molde | null };
 
+function trazoValido(e: unknown): Trazo {
+  const o = obj(e), t = (["trazo", "linea", "curva", "nota", "pieza", "elipse", "foto"] as const).find((k) => k === o.t) ?? "trazo";
+  const foto = t === "foto" && typeof o.s === "string" && /^data:image\/(jpeg|png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(o.s) && o.s.length < 1_600_000 ? o.s : "";
+  const n = (v: unknown, min: number, max: number) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Number(v))) : undefined);
+  return {
+    id: id(o.id), t, p: lista(o.p).slice(0, 6000).map((v) => Math.round(Number(v) * 10) / 10).filter(Number.isFinite), c: /^#[0-9a-f]{6}$/i.test(String(o.c)) ? String(o.c) : "#111111",
+    ...(o.g === true ? { g: true } : {}), ...(t === "nota" ? { s: txt(o.s, 300) } : {}), ...(foto ? { s: foto } : {}), ...(o.fijo === true ? { fijo: true } : {}),
+    ...(o.f === "hilo" || o.f === "piquete" ? { f: o.f } : {}), ...(n(o.w, 1, 3) ? { w: n(o.w, 1, 3) } : {}), ...(n(o.m, 0, 40) ? { m: n(o.m, 0, 40) } : {}), ...(n(o.o, 0.1, 1) !== undefined && t === "foto" ? { o: n(o.o, 0.1, 1) } : {}),
+  };
+}
+
 export function dibujoValido(v: unknown): Dibujo {
   const x = obj(v), b = obj(x.base), svg = typeof b.svg === "string" ? b.svg : "";
   return {
     nombre: txt(x.nombre, 40) || "Sin nombre",
-    elementos: lista(x.elementos).slice(0, 4000).map((e): Trazo => {
-      const o = obj(e), t = (["trazo", "linea", "curva", "nota", "pieza", "elipse", "foto"] as const).find((k) => k === o.t) ?? "trazo";
-      const foto = t === "foto" && typeof o.s === "string" && /^data:image\/(jpeg|png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(o.s) && o.s.length < 1_600_000 ? o.s : "";
-      const n = (v: unknown, min: number, max: number) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Number(v))) : undefined);
-      return {
-        id: id(o.id), t, p: lista(o.p).slice(0, 6000).map((v) => Math.round(Number(v) * 10) / 10).filter(Number.isFinite), c: /^#[0-9a-f]{6}$/i.test(String(o.c)) ? String(o.c) : "#111111",
-        ...(o.g === true ? { g: true } : {}), ...(t === "nota" ? { s: txt(o.s, 300) } : {}), ...(foto ? { s: foto } : {}), ...(o.fijo === true ? { fijo: true } : {}),
-        ...(o.f === "hilo" || o.f === "piquete" ? { f: o.f } : {}), ...(n(o.w, 1, 3) ? { w: n(o.w, 1, 3) } : {}), ...(n(o.m, 0, 40) ? { m: n(o.m, 0, 40) } : {}), ...(n(o.o, 0.1, 1) !== undefined && t === "foto" ? { o: n(o.o, 0.1, 1) } : {}),
-      };
-    }).filter((e) => e.p.length >= 2 && (e.t !== "foto" || (e.s && e.p.length === 4))),
+    elementos: lista(x.elementos).slice(0, 4000).map(trazoValido).filter((e) => e.p.length >= 2 && (e.t !== "foto" || (e.s && e.p.length === 4))),
     base: svg && svg.length < 3_000_000 && !/<script|\son\w+=|javascript:/i.test(svg) ? { nombre: txt(b.nombre, 80), svg, ancho: Number(b.ancho) || 1000, alto: Number(b.alto) || 1000 } : null,
   };
 }
