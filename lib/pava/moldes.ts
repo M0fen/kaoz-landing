@@ -244,3 +244,19 @@ export function acomodar(ps: Pieza[], libre = false): Pliego {
   }
   return { ancho, alto, cols, filas, trazos, contornos, hojas };
 }
+
+/* ── La pava como un molde SVG en milímetros, para la mesa de dibujo ── */
+const TINTA: Record<Estilo, string> = {
+  corte: 'stroke="#111" stroke-width=".5"', costura: 'stroke="#111" stroke-width=".25" stroke-dasharray="2.5 1.5"', recorte: 'stroke="#c4161c" stroke-width=".35" stroke-dasharray="3 1.5"', pespunte: 'stroke="#aaa" stroke-width=".15"',
+  doblez: 'stroke="#111" stroke-width=".3" stroke-dasharray=".8 1.4"', fina: 'stroke="#111" stroke-width=".25"', gruesa: 'stroke="#111" stroke-width=".45"', guia: 'stroke="#888" stroke-width=".15"', relleno: 'fill="#111" stroke="none"',
+};
+export function comoSvg(H: Pava, nombre: string) {
+  const pl = acomodar(piezas(H, nombre), true), k = 10, f = (p: P2) => `${(p[0] * k).toFixed(1)} ${((pl.alto - p[1]) * k).toFixed(1)}`;
+  const cuerpo = pl.trazos.map((t) => {
+    if (t.k === "linea") return `<path d="M${t.pts.map(f).join("L")}${t.cerrar ? "Z" : ""}" ${t.e === "relleno" ? "" : 'fill="none" '}${TINTA[t.e]}/>`;
+    const x = t.p[0] * k, y = (pl.alto - t.p[1]) * k;
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" ${t.ang ? `transform="rotate(${-t.ang} ${x.toFixed(1)} ${y.toFixed(1)})" ` : ""}text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="${(t.tam * 0.353).toFixed(2)}" ${t.negrita ? 'font-weight="bold" ' : ""}fill="${t.color === "rojo" ? "#c4161c" : t.color === "gris" ? "#5f5f64" : "#111"}">${t.t.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</text>`;
+  });
+  const ancho = pl.ancho * k, alto = pl.alto * k;
+  return { nombre: `Pava ${nombre}`, ancho, alto, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho.toFixed(1)}" height="${alto.toFixed(1)}" viewBox="0 0 ${ancho.toFixed(1)} ${alto.toFixed(1)}">${cuerpo.join("")}</svg>` };
+}

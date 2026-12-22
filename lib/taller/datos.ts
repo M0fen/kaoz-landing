@@ -1,0 +1,71 @@
+// Datos del taller: perfiles de medidas, moldes guardados y dibujos de la mesa. Tipos y validación, sin servidor.
+import { adult } from "@freesewing/models";
+import catalogo from "./catalogo.json";
+
+export type Opcion = { k: string; es: string; g: string; t: "pct" | "deg" | "num" | "si" | "lista"; d: number | boolean | string; min?: number; max?: number; v?: [string, string][] };
+export type Diseno = { id: string; exporta: string; nombre: string; nota: string; grupo: string; medidas: string[]; opciones: Opcion[] };
+export const DISENOS = catalogo.disenos as Diseno[];
+export const MEDIDAS = catalogo.medidas as Record<string, string>;
+export const GRUPOS = ["Bases", "Arriba", "Abajo", "Accesorios"];
+
+type Cuerpo = Record<string, number>;
+const cuerpos = adult as unknown as { cisFemale: Record<string, Cuerpo>; cisMale: Record<string, Cuerpo> };
+export const TALLAS: { id: string; nombre: string; m: Cuerpo }[] = [
+  ...Object.entries(cuerpos.cisFemale).map(([t, m]) => ({ id: `f${t}`, nombre: `Mujer talla ${t}, busto ${Math.round(m.chest / 10)} cm`, m })),
+  ...Object.entries(cuerpos.cisMale).map(([t, m]) => ({ id: `m${t}`, nombre: `Hombre talla ${t}, pecho ${Math.round(m.chest / 10)} cm`, m })),
+];
+export const talla = (id: string) => TALLAS.find((t) => t.id === id) ?? TALLAS[4];
+
+export type Perfil = { id: string; nombre: string; base: string; m: Cuerpo };
+export type Guardado = { id: string; nombre: string; diseno: string; perfil: string; o: Record<string, number | boolean | string>; sa: number; fecha: string };
+export type Ficha = { id: string; nombre: string; fecha: string };
+export type Doc = { perfiles: Perfil[]; disenos: Guardado[]; dibujos: Ficha[] };
+export const DOC_VACIO: Doc = { perfiles: [], disenos: [], dibujos: [] };
+
+/** Medidas completas (mm) de un perfil o de una talla estándar. */
+export function medidasDe(doc: Doc, quien: string): { nombre: string; m: Cuerpo } {
+  const p = doc.perfiles.find((x) => x.id === quien);
+  if (p) return { nombre: p.nombre, m: { ...talla(p.base).m, ...p.m } };
+  const t = talla(quien);
+  return { nombre: t.nombre.split(",")[0], m: t.m };
+}
+
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (v && typeof v === "object" ? (v as Obj) : {});
+const txt = (v: unknown, max: number) => (typeof v === "string" ? v : "").trim().slice(0, max);
+const id = (v: unknown) => txt(v, 40).replace(/[^\w-]/g, "") || String(Date.now());
+const lista = (v: unknown) => (Array.isArray(v) ? v : []);
+
+export function docValido(v: unknown): Doc {
+  const x = obj(v);
+  return {
+    perfiles: lista(x.perfiles).slice(0, 80).map((p) => {
+      const o = obj(p), m: Cuerpo = {};
+      for (const [k, n] of Object.entries(obj(o.m))) if (k in MEDIDAS && Number.isFinite(Number(n)) && Number(n) > 0 && Number(n) < 3000) m[k] = Number(n);
+      return { id: id(o.id), nombre: txt(o.nombre, 40) || "Sin nombre", base: talla(txt(o.base, 6)).id, m };
+    }),
+    disenos: lista(x.disenos).slice(0, 80).map((g) => {
+      const o = obj(g), op: Guardado["o"] = {};
+      for (const [k, n] of Object.entries(obj(o.o))) if (/^\w{1,40}$/.test(k) && ["number", "boolean", "string"].includes(typeof n)) op[k] = typeof n === "string" ? n.slice(0, 40) : (n as number | boolean);
+      return { id: id(o.id), nombre: txt(o.nombre, 40) || "Sin nombre", diseno: txt(o.diseno, 20), perfil: txt(o.perfil, 40), o: op, sa: Math.min(30, Math.max(0, Number(o.sa) || 0)), fecha: txt(o.fecha, 40) };
+    }).filter((g) => DISENOS.some((d) => d.id === g.diseno)),
+    dibujos: lista(x.dibujos).slice(0, 80).map((d) => ({ id: id(obj(d).id), nombre: txt(obj(d).nombre, 40) || "Sin nombre", fecha: txt(obj(d).fecha, 40) })),
+  };
+}
+
+/** Un molde listo para dibujar o imprimir: SVG en milímetros. */
+export type Molde = { nombre: string; svg: string; ancho: number; alto: number };
+export type Trazo = { id: string; t: "trazo" | "linea" | "curva" | "nota"; p: number[]; c: string; g?: boolean; s?: string };
+export type Dibujo = { nombre: string; elementos: Trazo[]; base: Molde | null };
+
+export function dibujoValido(v: unknown): Dibujo {
+  const x = obj(v), b = obj(x.base), svg = typeof b.svg === "string" ? b.svg : "";
+  return {
+    nombre: txt(x.nombre, 40) || "Sin nombre",
+    elementos: lista(x.elementos).slice(0, 4000).map((e) => {
+      const o = obj(e), t = (["trazo", "linea", "curva", "nota"] as const).find((k) => k === o.t) ?? "trazo";
+      return { id: id(o.id), t, p: lista(o.p).slice(0, 6000).map((n) => Math.round(Number(n) * 10) / 10).filter(Number.isFinite), c: /^#[0-9a-f]{6}$/i.test(String(o.c)) ? String(o.c) : "#111111", ...(o.g === true ? { g: true } : {}), ...(t === "nota" ? { s: txt(o.s, 120) } : {}) };
+    }).filter((e) => e.p.length >= 2),
+    base: svg && svg.length < 3_000_000 && !/<script|\son\w+=|javascript:/i.test(svg) ? { nombre: txt(b.nombre, 80), svg, ancho: Number(b.ancho) || 1000, alto: Number(b.alto) || 1000 } : null,
+  };
+}

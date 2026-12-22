@@ -5,7 +5,10 @@ import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "r
 import { BASE, construir, type P2, type Params, type Pava } from "@/lib/pava/motor";
 import { LIMITES, medidasValidas, versionesValidas, type Version } from "@/lib/pava/medidas";
 import { HOJA, acomodar, piezas, type Estilo, type Trazo } from "@/lib/pava/moldes";
-import { guardarMoldes } from "./acciones";
+import { useRouter } from "next/navigation";
+import { comoSvg } from "@/lib/pava/moldes";
+import { llevarALaMesa } from "@/lib/taller/trazar";
+import { guardarMoldes } from "../acciones";
 import { Vista3D } from "./Vista3D";
 
 const GRUPOS: { titulo: string; campos: [keyof Params, string, string][] }[] = [
@@ -67,7 +70,7 @@ function Pliego({ pava, nombre }: { pava: Pava; nombre: string }) {
   );
 }
 
-export function Taller({ guardadas, nube }: { guardadas: Version[]; nube: boolean }) {
+export function Pava({ guardadas, nube }: { guardadas: Version[]; nube: boolean }) {
   const [{ p, pava }, setDiseno] = useState(() => ({ p: BASE, pava: construir(BASE) }));
   const [versiones, setVersiones] = useState(guardadas);
   const [nombre, setNombre] = useState("Desfase");
@@ -76,6 +79,7 @@ export function Taller({ guardadas, nube }: { guardadas: Version[]; nube: boolea
   const [ocupado, iniciar] = useTransition();
   const [bajando, setBajando] = useState("");
   const lenta = useDeferredValue(pava);
+  const ruta = useRouter();
 
   // Sin almacenamiento en Vercel, las versiones quedan en este navegador
   useEffect(() => {
@@ -145,10 +149,10 @@ export function Taller({ guardadas, nube }: { guardadas: Version[]; nube: boolea
   const m = pava.medidas;
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-10 md:pt-16">
-      <Link href="/admin" className="enlace inline-flex min-h-11 items-center text-[15px] font-medium">
-        Volver al panel
+      <Link href="/admin/taller" className="enlace inline-flex min-h-11 items-center text-[15px] font-medium">
+        Volver al taller
       </Link>
-      <h1 className="gotica mt-4 text-6xl md:text-7xl">Taller de moldes</h1>
+      <h1 className="gotica mt-4 text-6xl md:text-7xl">Pava Desfase</h1>
       <p className="mt-4 max-w-2xl text-lg leading-relaxed text-tiza/85">
         Pava de ala en espiral. Mueve las medidas, mira cómo cambia y descarga el molde a tamaño real. Las costuras siempre casan.
       </p>
@@ -179,6 +183,9 @@ export function Taller({ guardadas, nube }: { guardadas: Version[]; nube: boolea
             </button>
             <button type="button" className="inline-flex min-h-[3.25rem] cursor-pointer items-center border border-tiza/40 px-7 text-[15px] font-semibold hover:border-tiza disabled:opacity-60" disabled={Boolean(bajando)} onClick={() => bajar("plotter")}>
               {bajando === "plotter" ? "Armando el PDF…" : "Descargar para plotter"}
+            </button>
+            <button type="button" className="inline-flex min-h-[3.25rem] cursor-pointer items-center border border-tiza/40 px-7 text-[15px] font-semibold hover:border-tiza" onClick={() => { if (llevarALaMesa(comoSvg(pava, nombre.trim() || "Desfase"))) ruta.push("/admin/taller/mesa?base=1"); }}>
+              Dibujar encima
             </button>
           </div>
           </div>
