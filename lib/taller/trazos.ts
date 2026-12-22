@@ -143,3 +143,35 @@ export function componer(nombre: string, base: Molde | null, els: Trazo[], firma
     : `<svg xmlns="http://www.w3.org/2000/svg" ${raiz}>${capa}</svg>`;
   return { nombre, svg, ancho: w, alto: h };
 }
+
+const dentro = (q: P[], m: P) => { let d = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i][1] > m[1] !== q[j][1] > m[1] && m[0] < ((q[j][0] - q[i][0]) * (m[1] - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) d = !d; return d; };
+
+/**
+ * Para el plano de corte: cada pieza cerrada con lo que tiene adentro (notas, piquetes, hilo) sale como un molde aparte,
+ * enderezada para que su flecha de hilo quede a plomo. Lo demás (trazos sueltos) se devuelve junto.
+ */
+export function porPiezas(els: Trazo[]): { piezas: Molde[]; sueltos: Trazo[] } {
+  const dib = els.filter((e) => e.t !== "foto"), cerr = dib.filter(cerrado).sort((a, b) => areaDe(a) - areaDe(b));
+  const centro = (e: Trazo): P => { const c = caja({ ...e, m: 0 }); return [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2]; };
+  const grupo = new Map<string, Trazo[]>(), sueltos: Trazo[] = [];
+  // Una pieza cerrada dentro de otra más grande es un detalle de esa (un bolsillo marcado, un ojal), no otra pieza
+  const madre = (e: Trazo) => cerr.find((c) => c.id !== e.id && areaDe(c) > (cerrado(e) ? areaDe(e) : 0) && dentro(puntos(c), centro(e)));
+  for (const c of cerr) if (!madre(c)) grupo.set(c.id, [c]);
+  for (const e of dib) {
+    if (grupo.has(e.id)) continue;
+    let m = madre(e);
+    while (m && !grupo.has(m.id)) m = madre(m);
+    if (m) grupo.get(m.id)!.push(e); else sueltos.push(e);
+  }
+  const piezas = [...grupo.values()].map((g): Molde => {
+    const hilo = g.find((e) => e.f === "hilo");
+    let giro = hilo ? (Math.atan2(hilo.p[2] - hilo.p[0], hilo.p[3] - hilo.p[1]) * 180) / Math.PI : 0;
+    if (giro > 90) giro -= 180; else if (giro <= -90) giro += 180;
+    const c0 = caja(g[0]), cx = (c0[0] + c0[2]) / 2, cy = (c0[1] + c0[3]) / 2, r = (giro * Math.PI) / 180;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const e of g) { const c = caja(e); for (const [x, y] of [[c[0], c[1]], [c[2], c[1]], [c[2], c[3]], [c[0], c[3]]]) { const X = cx + (x - cx) * Math.cos(r) - (y - cy) * Math.sin(r), Y = cy + (x - cx) * Math.sin(r) + (y - cy) * Math.cos(r); x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y); } }
+    x0 -= 4; y0 -= 4; x1 += 4; y1 += 4;
+    return { nombre: "", ancho: x1 - x0, alto: y1 - y0, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${f(x1 - x0)}" height="${f(y1 - y0)}" viewBox="${f(x0)} ${f(y0)} ${f(x1 - x0)} ${f(y1 - y0)}"><g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="rotate(${giro.toFixed(2)} ${f(cx)} ${f(cy)})">${g.map(comoSvg).join("")}</g></svg>` };
+  });
+  return { piezas, sueltos };
+}

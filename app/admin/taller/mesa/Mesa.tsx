@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { dibujoValido, type Dibujo, type Doc, type Molde, type Trazo } from "@/lib/taller/datos";
-import { alTrazo, areaDe, caja, camino, cerrado, componer, distancia, esCaja, flechas, largo, margen, puntos, simplificar, transformar, type P } from "@/lib/taller/trazos";
+import { alTrazo, areaDe, caja, camino, cerrado, componer, distancia, esCaja, flechas, largo, margen, porPiezas, puntos, simplificar, transformar, type P } from "@/lib/taller/trazos";
 import { guardarMesa } from "../acciones";
 import { useDoc } from "../useDoc";
 
@@ -86,7 +86,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
   const [sel, setSel] = useState("");
   const [trabajo, setTrabajo] = useState("");
   const [menu, setMenu] = useState(false);
-  const [corte, setCorte] = useState<Molde | null>(null);
+  const [corte, setCorte] = useState<{ molde: Molde; sola: boolean }[] | null>(null);
   const [calib, setCalib] = useState<number | null>(null);
   const [real, setReal] = useState("");
   const [, pintar] = useState(0);
@@ -430,10 +430,11 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
     guardar(nuevo, `Guardado «${limpio}».`, (d) => guardarMesa(id, dibujo, d));
   };
   const abrirCorte = () => {
-    // El plano se arma con el molde y los trazos; las fotos de calco no son piezas
-    const m = componer(nombre.trim() || "Dibujo", base, els.filter((e) => e.t !== "foto"));
-    if (!m) return setAviso({ error: true, texto: "Para el plano de corte hace falta un molde cargado o piezas dibujadas." });
-    setMenu(false); setCorte(m);
+    // Cada pieza cerrada va aparte, con lo que tiene adentro; el molde cargado y los trazos sueltos se leen juntos. Las fotos de calco no son piezas
+    const { piezas, sueltos } = porPiezas(els), resto = componer(nombre.trim() || "Dibujo", base, sueltos);
+    const fuentes = [...(resto ? [{ molde: resto, sola: false }] : []), ...piezas.map((molde) => ({ molde, sola: true }))];
+    if (!fuentes.length) return setAviso({ error: true, texto: "Para el plano de corte hace falta un molde cargado o piezas dibujadas." });
+    setMenu(false); setCorte(fuentes);
   };
   const exportar = async (formato: "carta" | "plotter" | "png" | "svg") => {
     const titulo = nombre.trim() || "Dibujo", m = componer(titulo, base, els, `Doble Eme · ${titulo}`);
@@ -584,7 +585,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
           )}
         </div>
       </div>
-      {corte && <Corte molde={corte} nombre={nombre.trim() || "Dibujo"} cerrar={() => setCorte(null)} />}
+      {corte && <Corte fuentes={corte} nombre={nombre.trim() || "Dibujo"} cerrar={() => setCorte(null)} />}
       <p role="status" className={`border-t border-tiza/20 px-4 py-2 text-[15px] ${aviso?.error ? "text-rojo" : ""}`}>
         {estado} <span className="text-humo">· Cuadrícula de {paso10 ? "1 cm y 5 cm" : "5 cm"}. Dos dedos mueven y acercan; un toque con dos dedos deshace.</span>
       </p>
