@@ -144,7 +144,10 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
       }
     } catch {}
     if (b) { setBase(b); hist.current.bases = [b]; if (!inicial) setNombre((n) => (n === "Dibujo nuevo" ? b!.nombre : n)); }
-    encajar(b, t);
+    // Un dibujo guardado sin molde abre mostrando todo lo dibujado, no una esquina vacía
+    const suyos = inicial?.elementos ?? [];
+    if (!b && suyos.length) { const c = suyos.map(caja), x0 = Math.min(...c.map((q) => q[0])), y0 = Math.min(...c.map((q) => q[1])), w = Math.max(...c.map((q) => q[2])) - x0, h = Math.max(...c.map((q) => q[3])) - y0, an = Math.max(w, 250), al = Math.max(h, 180); encajar({ x: x0 - (an - w) / 2, y: y0 - (al - h) / 2, ancho: an, alto: al }, t); }
+    else encajar(b, t);
     const rueda = (e: WheelEvent) => {
       e.preventDefault();
       const r = svg.getBoundingClientRect(), f = Math.exp(-e.deltaY * 0.0015);
