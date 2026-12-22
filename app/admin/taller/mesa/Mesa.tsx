@@ -1,32 +1,66 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { dibujoValido, type Dibujo, type Doc, type Molde, type Trazo } from "@/lib/taller/datos";
-import { camino, componer, distancia, largo, puntos, simplificar, type P } from "@/lib/taller/trazos";
+import { alTrazo, areaDe, caja, camino, cerrado, componer, distancia, esCaja, flechas, largo, margen, puntos, simplificar, transformar, type P } from "@/lib/taller/trazos";
 import { guardarMesa } from "../acciones";
 import { useDoc } from "../useDoc";
 
 type Vista = { x: number; y: number; k: number };
-type Herr = "lapiz" | "linea" | "curva" | "medir" | "nota" | "mover" | "borrar" | "mano";
+type Herr = "mover" | "lapiz" | "linea" | "curva" | "pieza" | "rect" | "elipse" | "hilo" | "piquete" | "medir" | "nota" | "borrar" | "mano" | "calibrar" | "recortar";
 const HERRAMIENTAS: [Herr, string, string][] = [
-  ["lapiz", "Lápiz", "Trazo libre"], ["linea", "Línea", "Recta entre dos puntos"], ["curva", "Curva", "Recta que luego se curva desde el punto del medio"], ["medir", "Medir", "Mide sin dibujar"],
-  ["nota", "Nota", "Escribe un texto"], ["mover", "Mover", "Mueve un trazo o sus puntos"], ["borrar", "Borrar", "Borra lo que toques"], ["mano", "Mano", "Mueve la mesa"],
+  ["mover", "Mover", "Toca algo para elegirlo. Arrástralo para moverlo, o arrastra sus puntos."],
+  ["lapiz", "Lápiz", "Trazo libre."],
+  ["linea", "Línea", "Recta entre dos puntos."],
+  ["curva", "Curva", "Recta que luego se curva desde el punto del medio."],
+  ["pieza", "Pieza", "Toca punto por punto y cierra tocando el primero. Luego ponle margen de costura."],
+  ["rect", "Rectángulo", "Arrastra para trazar un rectángulo."],
+  ["elipse", "Círculo", "Arrastra para trazar un círculo o un óvalo."],
+  ["hilo", "Hilo", "Flecha del hilo de la tela."],
+  ["piquete", "Piquete", "Toca un borde para marcarle un piquete."],
+  ["medir", "Medir", "Mide sin dibujar."],
+  ["nota", "Nota", "Toca donde va el texto."],
+  ["borrar", "Borrar", "Borra lo que toques."],
+  ["mano", "Mano", "Mueve la mesa."],
 ];
-const COLORES: [string, string][] = [["#111111", "Negro"], ["#c4161c", "Rojo"], ["#1456c4", "Azul"]];
-const BOTON = "inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center px-4 text-[15px] font-semibold";
+const AYUDA: Partial<Record<Herr, string>> = { calibrar: "Traza una línea sobre algo de la foto que sepas cuánto mide.", recortar: "Arrastra un recuadro sobre la parte de la foto que quieres dejar." };
+const COLORES: [string, string][] = [["#111111", "Negro"], ["#ee1c25", "Rojo"], ["#1456c4", "Azul"], ["#0d8a4f", "Verde"]];
+const ANCHOS = [0, 1.2, 2, 3.6];
+const BOTON = "inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center px-3 text-[15px] font-semibold disabled:opacity-50";
+const CHICO = `${BOTON} border border-tiza/30 hover:bg-tiza/10`;
 const cm = (mm: number) => `${(mm / 10).toFixed(1).replace(".", ",")} cm`;
+const nuevoId = () => `${Date.now()}${Math.round(Math.random() * 999)}`;
+const r1 = (n: number) => Math.round(n * 10) / 10;
+const escrito = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable || (t instanceof HTMLInputElement && !["range", "color", "checkbox", "file"].includes(t.type)));
 
 const Capa = memo(function Capa({ els, sel }: { els: Trazo[]; sel: string }) {
+  const orden = [...els.filter((e) => e.t === "foto"), ...els.filter((e) => e.t !== "foto")];
   return (
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      {els.map((e) =>
-        e.t === "nota" ? (
-          <text key={e.id} x={e.p[0]} y={e.p[1]} fontSize={5} fill={e.c} stroke={e.id === sel ? "#ee1c25" : "none"} strokeWidth={0.15}>{e.s}</text>
-        ) : (
-          <path key={e.id} d={camino(e)} stroke={e.c} strokeWidth={e.id === sel ? 3 : 2} strokeDasharray={e.g ? "7 5" : undefined} vectorEffect="non-scaling-stroke" />
-        ),
-      )}
+      {orden.map((e) => {
+        const s = e.id === sel;
+        if (e.t === "foto") return (
+          <g key={e.id}>
+            <image href={e.s} x={e.p[0]} y={e.p[1]} width={e.p[2]} height={e.p[3]} opacity={e.o ?? 1} preserveAspectRatio="none" />
+            {s && <rect x={e.p[0]} y={e.p[1]} width={e.p[2]} height={e.p[3]} stroke="#ee1c25" strokeWidth={2} strokeDasharray={e.fijo ? "6 4" : undefined} vectorEffect="non-scaling-stroke" />}
+          </g>
+        );
+        if (e.t === "nota") return (
+          <text key={e.id} x={e.p[0]} y={e.p[1]} fontSize={5} fill={e.c} stroke={s ? "#ee1c25" : "none"} strokeWidth={0.15}>
+            {(e.s ?? "").split("\n").map((l, i) => <tspan key={i} x={e.p[0]} dy={i ? 6 : 0}>{l}</tspan>)}
+          </text>
+        );
+        const m = margen(e), f = flechas(e);
+        return (
+          <g key={e.id}>
+            <path d={camino(e)} stroke={e.c} strokeWidth={ANCHOS[e.w ?? 2] + (s ? 1.4 : 0)} strokeDasharray={e.g ? "7 5" : undefined} vectorEffect="non-scaling-stroke" />
+            {m && <path d={m} stroke={e.c} strokeWidth={1.2} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />}
+            {f && <path d={f} fill={e.c} stroke="none" />}
+          </g>
+        );
+      })}
     </g>
   );
 });
@@ -40,22 +74,35 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
   const [herr, setHerr] = useState<Herr>("lapiz");
   const [color, setColor] = useState(COLORES[0][0]);
   const [guion, setGuion] = useState(false);
+  const [grosor, setGrosor] = useState(2);
+  const [iman, setIman] = useState(false);
   const [tenue, setTenue] = useState(false);
   const [vista, setVista] = useState<Vista>({ x: 24, y: 24, k: 1 });
   const [tam, setTam] = useState<P>([800, 600]);
   const [tmp, setTmp] = useState<Trazo | null>(null);
   const [sel, setSel] = useState("");
-  const [bajando, setBajando] = useState("");
+  const [trabajo, setTrabajo] = useState("");
+  const [menu, setMenu] = useState(false);
+  const [calib, setCalib] = useState<number | null>(null);
+  const [real, setReal] = useState("");
+  const [, pintar] = useState(0);
   const lienzo = useRef<SVGSVGElement>(null);
+  const archivo = useRef<HTMLInputElement>(null);
   const hist = useRef({ pila: [els], i: 0 });
-  // Lo último de cada cosa, para los gestos (que no se vuelven a crear en cada pintada)
-  const ahora = useRef({ els, vista, herr, color, guion, sel, tmp });
-  useEffect(() => { ahora.current = { els, vista, herr, color, guion, sel, tmp }; });
-  const gesto = useRef({ dedos: new Map<number, P>(), modo: "", ini: [0, 0] as P, vista0: vista, dist0: 1, lapizVisto: false, asa: -1, antes: null as Trazo | null, crudo: [] as P[] });
+  // Lo último de cada cosa, para los gestos y el teclado (que se conectan una sola vez)
+  const ahora = useRef({ els, vista, herr, color, guion, grosor, iman, sel, tmp, tam });
+  const teclas = useRef<(e: KeyboardEvent) => void>(() => {});
+  const pegar = useRef<(f: File) => void>(() => {});
+  const gesto = useRef({ dedos: new Map<number, P>(), modo: "", ini: [0, 0] as P, vista0: vista, dist0: 1, lapizVisto: false, asa: -1, antes: null as Trazo | null, crudo: [] as P[], toque: { n: 0, t: 0, quieto: true } });
 
-  const encajar = (m: { ancho: number; alto: number } | null, t = tam) => {
+  const encajar = (m: { ancho: number; alto: number; x?: number; y?: number } | null, t = tam) => {
     const w = m?.ancho ?? 600, h = m?.alto ?? 400, k = Math.min(t[0] / w, t[1] / h) * 0.94;
-    setVista({ k, x: (t[0] - w * k) / 2, y: (t[1] - h * k) / 2 });
+    setVista({ k, x: (t[0] - w * k) / 2 - (m?.x ?? 0) * k, y: (t[1] - h * k) / 2 - (m?.y ?? 0) * k });
+  };
+  const verTodo = () => {
+    const c = els.map(caja), x0 = Math.min(base ? 0 : Infinity, ...c.map((q) => q[0])), y0 = Math.min(base ? 0 : Infinity, ...c.map((q) => q[1]));
+    const x1 = Math.max(base?.ancho ?? -Infinity, ...c.map((q) => q[2])), y1 = Math.max(base?.alto ?? -Infinity, ...c.map((q) => q[3]));
+    encajar(Number.isFinite(x0) ? { x: x0, y: y0, ancho: Math.max(50, x1 - x0), alto: Math.max(50, y1 - y0) } : null);
   };
 
   useEffect(() => {
@@ -80,68 +127,205 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
       const r = svg.getBoundingClientRect(), f = Math.exp(-e.deltaY * 0.0015);
       setVista((v) => { const k = Math.min(12, Math.max(0.08, v.k * f)), px = e.clientX - r.left, py = e.clientY - r.top; return { k, x: px - ((px - v.x) / v.k) * k, y: py - ((py - v.y) / v.k) * k }; });
     };
+    const tecla = (e: KeyboardEvent) => teclas.current(e);
+    const pega = (e: ClipboardEvent) => { const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith("image/")); if (f && !escrito(e.target)) { e.preventDefault(); pegar.current(f); } };
     svg.addEventListener("wheel", rueda, { passive: false });
-    return () => { ojo.disconnect(); svg.removeEventListener("wheel", rueda); };
+    window.addEventListener("keydown", tecla);
+    window.addEventListener("paste", pega);
+    return () => { ojo.disconnect(); svg.removeEventListener("wheel", rueda); window.removeEventListener("keydown", tecla); window.removeEventListener("paste", pega); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const url = useMemo(() => (base ? URL.createObjectURL(new Blob([base.svg], { type: "image/svg+xml" })) : ""), [base]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
+  // Los gestos leen lo último sin esperar a que React pinte: el estado y su copia cambian juntos
+  const tmpYa = (t: Trazo | null) => { ahora.current.tmp = t; setTmp(t); };
+  const elsYa = (e: Trazo[]) => { ahora.current.els = e; setEls(e); };
   const fijar = (nuevos: Trazo[]) => {
     const h = hist.current;
-    h.pila = [...h.pila.slice(Math.max(0, h.i - 60), h.i + 1), nuevos];
+    h.pila = [...h.pila.slice(Math.max(0, h.i - 80), h.i + 1), nuevos];
     h.i = h.pila.length - 1;
-    setEls(nuevos);
+    elsYa(nuevos);
+    pintar((n) => n + 1);
   };
-  const paso = (d: number) => { const h = hist.current, i = h.i + d; if (i < 0 || i >= h.pila.length) return; h.i = i; setEls(h.pila[i]); setSel(""); };
+  const armando = herr === "pieza" && tmp?.t === "pieza";
+  const paso = (d: number) => {
+    const h = hist.current, a = ahora.current;
+    // A media pieza, deshacer quita el último punto
+    if (d < 0 && a.herr === "pieza" && a.tmp?.t === "pieza") return tmpYa(a.tmp.p.length > 2 ? { ...a.tmp, p: a.tmp.p.slice(0, -2) } : null);
+    const i = h.i + d;
+    if (i < 0 || i >= h.pila.length) return;
+    h.i = i; elsYa(h.pila[i]); setSel(""); tmpYa(null); setCalib(null); pintar((n) => n + 1);
+  };
+  const elegir = (h: Herr) => { setHerr(h); tmpYa(null); setCalib(null); setAviso(null); setMenu(false); };
+  const cambiar = (parche: Partial<Trazo>, firme = true) => {
+    const a = ahora.current, nuevos = a.els.map((x) => (x.id === a.sel ? { ...x, ...parche } : x));
+    if (firme) fijar(nuevos); else elsYa(nuevos);
+  };
+  const asentar = () => { if (ahora.current.els !== hist.current.pila[hist.current.i]) fijar(ahora.current.els); };
+  const quitar = () => { const a = ahora.current; if (a.sel) { fijar(a.els.filter((x) => x.id !== a.sel)); setSel(""); } };
+  const duplicar = () => { const a = ahora.current, x = a.els.find((y) => y.id === a.sel); if (x) { const n = transformar(x, "copiar"); fijar([...a.els, n]); setSel(n.id); } };
+  const cerrarPieza = () => {
+    const t = ahora.current.tmp;
+    if (!t || t.p.length < 6) return setAviso({ error: true, texto: "Una pieza necesita al menos tres puntos." });
+    fijar([...ahora.current.els, t]); tmpYa(null); setSel(t.id); setHerr("mover");
+  };
 
   const enMm = (e: { clientX: number; clientY: number }): P => {
     const r = lienzo.current!.getBoundingClientRect(), v = ahora.current.vista;
     return [(e.clientX - r.left - v.x) / v.k, (e.clientY - r.top - v.y) / v.k];
   };
-  const cerca = (m: P, radioPx: number) => {
-    const r = radioPx / ahora.current.vista.k;
-    let mejor: Trazo | null = null, min = r;
-    for (const e of ahora.current.els) { const d = distancia(e, m); if (d <= min) { min = d; mejor = e; } }
+  const cerca = (m: P, radioPx: number, solo?: (e: Trazo) => boolean) => {
+    let mejor: Trazo | null = null, min = radioPx / ahora.current.vista.k;
+    // Las fotos van al fondo: solo se agarran si no hay un trazo encima
+    for (const e of ahora.current.els) { if (solo && !solo(e)) continue; const d = distancia(e, m) + (e.t === "foto" ? min * 0.999 : 0); if (d <= min) { min = d; mejor = e; } }
     return mejor;
   };
+  /** Con el imán, el punto se pega a los extremos de lo dibujado o a la cuadrícula de medio centímetro. */
+  const pegado = (m: P, menos = ""): P => {
+    const a = ahora.current;
+    if (!a.iman) return m;
+    let mejor: P | null = null, min = 14 / a.vista.k;
+    for (const e of a.els) {
+      if (e.id === menos || e.t === "foto" || e.t === "nota" || e.t === "elipse") continue;
+      const q = e.t === "trazo" ? [puntos(e)[0], puntos(e).at(-1)!] : puntos({ ...e, t: "linea" });
+      for (const p of e.t === "curva" ? [q[0], q[2]] : q) { const d = Math.hypot(p[0] - m[0], p[1] - m[1]); if (d < min) { min = d; mejor = p; } }
+    }
+    const paso = a.vista.k * 5 >= 9 ? 5 : 10;
+    return mejor ?? [Math.round(m[0] / paso) * paso, Math.round(m[1] / paso) * paso];
+  };
+  const asas = (e: Trazo): P[] => (esCaja(e) ? [[e.p[0] + e.p[2], e.p[1] + e.p[3]]] : e.t === "linea" || e.t === "curva" || e.t === "pieza" ? puntos({ ...e, t: "linea" }) : []);
+
+  const ponerFoto = async (f: File) => {
+    setTrabajo("foto");
+    try {
+      const { traerFoto } = await import("@/lib/taller/fotos");
+      const { src, ancho, alto } = await traerFoto(f), a = ahora.current;
+      const w = Math.min((a.tam[0] * 0.7) / a.vista.k, ((a.tam[1] * 0.7) / a.vista.k) * (ancho / alto)), h = (w * alto) / ancho;
+      const n: Trazo = { id: nuevoId(), t: "foto", c: "#111111", s: src, p: [(a.tam[0] / 2 - a.vista.x) / a.vista.k - w / 2, (a.tam[1] / 2 - a.vista.y) / a.vista.k - h / 2, w, h].map(r1) };
+      fijar([...a.els, n]); setSel(n.id); setHerr("mover"); tmpYa(null);
+      setAviso({ error: false, texto: "Foto puesta. Usa «Poner a escala» para que quede a tamaño real." });
+    } catch {
+      setAviso({ error: true, texto: "No se pudo abrir esa foto. Prueba con una JPG o PNG." });
+    }
+    setTrabajo("");
+  };
+  const ponerSello = async () => {
+    setTrabajo("sello");
+    try {
+      const { comoDato } = await import("@/lib/taller/fotos");
+      const { src, ancho, alto } = await comoDato("/marca/mark-negro.svg", 900), a = ahora.current, w = 60, h = (w * alto) / ancho;
+      const n: Trazo = { id: nuevoId(), t: "foto", c: "#111111", s: src, p: [(a.tam[0] / 2 - a.vista.x) / a.vista.k - w / 2, (a.tam[1] / 2 - a.vista.y) / a.vista.k - h / 2, w, h].map(r1) };
+      fijar([...a.els, n]); setSel(n.id); setHerr("mover");
+    } catch {
+      setAviso({ error: true, texto: "No se pudo traer el sello." });
+    }
+    setTrabajo("");
+  };
+  const ponerEtiqueta = () => {
+    const a = ahora.current, n: Trazo = { id: nuevoId(), t: "nota", c: a.color, s: `DOBLE EME\n${nombre.trim() || "Molde"}\nPieza: \nTalla: \nCortar: 2 en tela`, p: [(a.tam[0] / 2 - a.vista.x) / a.vista.k - 20, (a.tam[1] / 2 - a.vista.y) / a.vista.k].map(r1) };
+    fijar([...a.els, n]); setSel(n.id); setHerr("mover");
+  };
+  const ajusteFoto = async (como: "bn" | "contraste" | "aclarar" | "girar" | "izq" | "der" | "voltear") => {
+    const a = ahora.current, e = a.els.find((x) => x.id === a.sel);
+    if (!e?.s || e.t !== "foto") return;
+    setTrabajo("ajuste");
+    try {
+      const { ajustar } = await import("@/lib/taller/fotos");
+      const { src } = await ajustar(e.s, como), [x, y, w, h] = e.p, cx = x + w / 2, cy = y + h / 2, g = Math.PI / 180;
+      const [nw, nh] = como === "girar" ? [h, w] : como === "izq" || como === "der" ? [w * Math.cos(g) + h * Math.sin(g), w * Math.sin(g) + h * Math.cos(g)] : [w, h];
+      fijar(ahora.current.els.map((q) => (q.id === e.id ? { ...e, s: src, p: [cx - nw / 2, cy - nh / 2, nw, nh].map(r1) } : q)));
+    } catch {
+      setAviso({ error: true, texto: "No se pudo ajustar la foto." });
+    }
+    setTrabajo("");
+  };
+  const aplicarEscala = () => {
+    const a = ahora.current, e = a.els.find((x) => x.id === a.sel), v = Number(real.replace(",", ".")) * 10;
+    if (!e || !a.tmp || !calib || !(v > 0)) return setAviso({ error: true, texto: "Escribe cuántos centímetros mide esa línea en la realidad." });
+    const f = v / calib, [ox, oy] = a.tmp.p, [x, y, w, h] = e.p;
+    fijar(a.els.map((q) => (q.id === e.id ? { ...e, p: [ox + (x - ox) * f, oy + (y - oy) * f, w * f, h * f].map(r1) } : q)));
+    tmpYa(null); setCalib(null); setReal(""); setHerr("mover");
+    setAviso({ error: false, texto: "La foto quedó a tamaño real. Fíjala y calca encima." });
+  };
+
+  useLayoutEffect(() => {
+    ahora.current = { els, vista, herr, color, guion, grosor, iman, sel, tmp, tam };
+    pegar.current = ponerFoto;
+    teclas.current = (e) => {
+      if (escrito(e.target)) return;
+      const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+      if (ctrl && k === "z") { e.preventDefault(); paso(e.shiftKey ? 1 : -1); }
+      else if (ctrl && k === "y") { e.preventDefault(); paso(1); }
+      else if (ctrl && k === "s") { e.preventDefault(); guardarDibujo(); }
+      else if (ctrl && k === "d") { e.preventDefault(); duplicar(); }
+      else if (k === "delete" || k === "backspace") { if (sel) { e.preventDefault(); quitar(); } }
+      else if (k === "escape") { tmpYa(null); setCalib(null); setSel(""); setMenu(false); }
+      else if (k === "enter" && armando) cerrarPieza();
+    };
+  });
 
   const abajo = (e: React.PointerEvent<SVGSVGElement>) => {
     const g = gesto.current, a = ahora.current;
     e.currentTarget.setPointerCapture(e.pointerId);
     g.dedos.set(e.pointerId, [e.clientX, e.clientY]);
     if (e.pointerType === "pen") g.lapizVisto = true;
+    if (g.dedos.size === 1) g.toque = { n: 1, t: Date.now(), quieto: true }; else g.toque.n = Math.max(g.toque.n, g.dedos.size);
+    setMenu(false);
     if (g.dedos.size === 2) {
       const [p, q] = [...g.dedos.values()];
+      // Lo que el primer dedo alcanzó a rayar o mover no cuenta
+      if (g.modo === "mover" || g.modo === "borrar") elsYa(hist.current.pila[hist.current.i]);
+      if (!(a.herr === "pieza" && a.tmp?.t === "pieza") && a.herr !== "calibrar") tmpYa(null);
       Object.assign(g, { modo: "pinza", dist0: Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, ini: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], vista0: a.vista });
-      setTmp(null);
       return;
     }
     if (g.dedos.size > 2) return;
-    const m = enMm(e);
+    const libre = enMm(e), m = pegado(libre);
     g.ini = [e.clientX, e.clientY];
     g.vista0 = a.vista;
     // Con lápiz en la mano, el dedo solo mueve la mesa: así la palma no raya
     if (a.herr === "mano" || e.button === 1 || (e.pointerType === "touch" && g.lapizVisto)) { g.modo = "pan"; return; }
-    const nuevo = (t: Trazo["t"], p: number[]): Trazo => ({ id: `${Date.now()}${Math.round(Math.random() * 999)}`, t, p, c: a.color, ...(a.guion ? { g: true } : {}) });
-    if (a.herr === "lapiz") { g.modo = "dibujo"; g.crudo = [m]; setTmp(nuevo("trazo", [...m])); setSel(""); }
-    else if (a.herr === "linea" || a.herr === "medir" || a.herr === "curva") {
-      const elegido = a.els.find((x) => x.id === a.sel);
-      if (a.herr === "curva" && elegido?.t === "curva" && Math.hypot(elegido.p[2] - m[0], elegido.p[3] - m[1]) < 22 / a.vista.k) { g.modo = "mover"; g.asa = 1; g.antes = elegido; g.crudo = [m]; return; }
-      g.modo = "recta"; setTmp({ ...nuevo("linea", [...m, ...m]), ...(a.herr === "medir" ? { c: "#ee1c25", g: true } : {}) }); setSel("");
-    } else if (a.herr === "nota") {
-      const s = window.prompt("Texto de la nota")?.trim().slice(0, 120);
-      if (s) fijar([...a.els, { ...nuevo("nota", m), s }]);
+    const nuevo = (t: Trazo["t"], p: number[]): Trazo => ({ id: nuevoId(), t, p, c: a.color, ...(a.guion ? { g: true } : {}), ...(a.grosor !== 2 ? { w: a.grosor } : {}) });
+    const elegido = a.els.find((x) => x.id === a.sel);
+    setCalib(null);
+    if (a.herr === "lapiz") { g.modo = "dibujo"; g.crudo = [libre]; tmpYa(nuevo("trazo", [...libre])); setSel(""); }
+    else if (a.herr === "linea" || a.herr === "medir" || a.herr === "curva" || a.herr === "hilo" || a.herr === "calibrar") {
+      if (a.herr === "curva" && elegido?.t === "curva" && Math.hypot(elegido.p[2] - libre[0], elegido.p[3] - libre[1]) < 22 / a.vista.k) { g.modo = "mover"; g.asa = 1; g.antes = elegido; g.crudo = [libre]; return; }
+      const p = a.herr === "calibrar" ? libre : m;
+      g.modo = "recta";
+      tmpYa({ ...nuevo("linea", [...p, ...p]), ...(a.herr === "medir" || a.herr === "calibrar" ? { c: "#ee1c25", g: true, w: 2 } : {}), ...(a.herr === "hilo" ? { f: "hilo" as const, g: undefined } : {}) });
+      if (a.herr !== "calibrar") setSel("");
+    } else if (a.herr === "rect" || a.herr === "elipse" || a.herr === "recortar") {
+      const p = a.herr === "recortar" ? libre : m;
+      g.modo = "caja"; g.crudo = [p];
+      tmpYa(a.herr === "elipse" ? nuevo("elipse", [...p, 0, 0]) : { ...nuevo("pieza", [...p, ...p, ...p, ...p]), ...(a.herr === "recortar" ? { c: "#ee1c25", g: true, w: 2 } : {}) });
+      if (a.herr !== "recortar") setSel("");
+    } else if (a.herr === "pieza") {
       g.modo = "";
-    } else if (a.herr === "borrar") { g.modo = "borrar"; const x = cerca(m, 16); if (x) setEls(a.els.filter((y) => y.id !== x.id)); }
+      if (a.tmp?.t !== "pieza") { tmpYa(nuevo("pieza", [...m])); setSel(""); }
+      else if (a.tmp.p.length >= 6 && Math.hypot(a.tmp.p[0] - libre[0], a.tmp.p[1] - libre[1]) < 20 / a.vista.k) cerrarPieza();
+      else tmpYa({ ...a.tmp, p: [...a.tmp.p, ...m] });
+    } else if (a.herr === "piquete") {
+      g.modo = "";
+      const x = cerca(libre, 26, (q) => q.t !== "foto" && q.t !== "nota" && !q.f);
+      if (!x) return setAviso({ error: true, texto: "Toca sobre un borde para marcar el piquete." });
+      const { p, n } = alTrazo(x, libre);
+      fijar([...a.els, { id: nuevoId(), t: "linea", f: "piquete", c: a.color, p: [p[0] - n[0] * 3, p[1] - n[1] * 3, p[0] + n[0] * 3, p[1] + n[1] * 3].map(r1) }]);
+    } else if (a.herr === "nota") {
+      g.modo = "";
+      const n = { ...nuevo("nota", libre.map(r1)), s: "Nota" };
+      fijar([...a.els, n]); setSel(n.id); setHerr("mover");
+      // El foco se pide al soltar: al tocar, el navegador todavía se lo lleva a la mesa
+      window.addEventListener("pointerup", () => setTimeout(() => document.getElementById("d-nota")?.focus(), 30), { once: true });
+    } else if (a.herr === "borrar") { g.modo = "borrar"; const x = cerca(libre, 16, (q) => !q.fijo); if (x) elsYa(a.els.filter((y) => y.id !== x.id)); }
     else if (a.herr === "mover") {
-      const elegido = a.els.find((x) => x.id === a.sel);
       let asa = -1;
-      if (elegido && (elegido.t === "linea" || elegido.t === "curva")) for (let i = 0; i < elegido.p.length; i += 2) if (Math.hypot(elegido.p[i] - m[0], elegido.p[i + 1] - m[1]) < 22 / a.vista.k) asa = i / 2;
-      const x = asa >= 0 ? elegido! : cerca(m, 18);
+      if (elegido && !elegido.fijo) asas(elegido).forEach((p, i) => { if (Math.hypot(p[0] - libre[0], p[1] - libre[1]) < 22 / a.vista.k) asa = i; });
+      const x = asa >= 0 ? elegido! : cerca(libre, 18);
       setSel(x?.id ?? "");
-      if (x) { g.modo = "mover"; g.asa = asa; g.antes = x; g.crudo = [m]; } else g.modo = "pan";
+      if (x && !x.fijo) { g.modo = "mover"; g.asa = asa; g.antes = x; g.crudo = [libre]; } else g.modo = "pan";
     }
   };
 
@@ -151,28 +335,38 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
     g.dedos.set(e.pointerId, [e.clientX, e.clientY]);
     if (g.modo === "pinza" && g.dedos.size >= 2) {
       const [p, q] = [...g.dedos.values()], c: P = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], r = lienzo.current!.getBoundingClientRect();
+      if (Math.hypot(c[0] - g.ini[0], c[1] - g.ini[1]) > 12 || Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1]) - g.dist0) > 14) g.toque.quieto = false;
+      if (g.toque.quieto) return;
       const k = Math.min(12, Math.max(0.08, (g.vista0.k * Math.hypot(p[0] - q[0], p[1] - q[1])) / g.dist0)), ox = g.ini[0] - r.left, oy = g.ini[1] - r.top;
       setVista({ k, x: c[0] - r.left - ((ox - g.vista0.x) / g.vista0.k) * k, y: c[1] - r.top - ((oy - g.vista0.y) / g.vista0.k) * k });
       return;
     }
-    const m = enMm(e);
+    const libre = enMm(e);
     if (g.modo === "pan") setVista({ ...g.vista0, x: g.vista0.x + e.clientX - g.ini[0], y: g.vista0.y + e.clientY - g.ini[1] });
     else if (g.modo === "dibujo" && a.tmp) {
       const varios = e.nativeEvent.getCoalescedEvents?.() ?? [];
       for (const ev of varios.length ? varios : [e.nativeEvent]) { const q = enMm(ev), u = g.crudo[g.crudo.length - 1]; if (Math.hypot(q[0] - u[0], q[1] - u[1]) > 1.5 / a.vista.k) g.crudo.push(q); }
-      setTmp({ ...a.tmp, p: g.crudo.flat() });
+      tmpYa({ ...a.tmp, p: g.crudo.flat() });
     } else if (g.modo === "recta" && a.tmp) {
       const [x0, y0] = a.tmp.p;
-      let [x, y] = m;
+      let [x, y] = a.herr === "calibrar" ? libre : pegado(libre);
       // Se endereza sola cuando casi va a plomo o a nivel
       if (Math.abs(x - x0) < Math.abs(y - y0) * 0.035) x = x0;
       if (Math.abs(y - y0) < Math.abs(x - x0) * 0.035) y = y0;
-      setTmp({ ...a.tmp, p: [x0, y0, x, y] });
-    } else if (g.modo === "borrar") { const x = cerca(m, 16); if (x) setEls(a.els.filter((y) => y.id !== x.id)); }
+      tmpYa({ ...a.tmp, p: [x0, y0, x, y] });
+    } else if (g.modo === "caja" && a.tmp) {
+      const [x0, y0] = g.crudo[0], [x, y] = a.herr === "recortar" ? libre : pegado(libre);
+      tmpYa({ ...a.tmp, p: a.tmp.t === "elipse" ? [Math.min(x0, x), Math.min(y0, y), Math.abs(x - x0), Math.abs(y - y0)] : [x0, y0, x, y0, x, y, x0, y] });
+    } else if (g.modo === "borrar") { const x = cerca(libre, 16, (q) => !q.fijo); if (x) elsYa(a.els.filter((y) => y.id !== x.id)); }
     else if (g.modo === "mover" && g.antes) {
-      const dx = m[0] - g.crudo[0][0], dy = m[1] - g.crudo[0][1], o = g.antes;
-      const p = g.asa >= 0 ? o.p.map((n, i) => (Math.floor(i / 2) === g.asa ? (i % 2 ? m[1] : m[0]) : n)) : o.p.map((n, i) => n + (i % 2 ? dy : dx));
-      setEls(a.els.map((x) => (x.id === o.id ? { ...o, p } : x)));
+      const o = g.antes, dx = libre[0] - g.crudo[0][0], dy = libre[1] - g.crudo[0][1];
+      let p: number[];
+      if (esCaja(o)) {
+        if (g.asa < 0) p = [o.p[0] + dx, o.p[1] + dy, o.p[2], o.p[3]];
+        else { const w = Math.max(4, libre[0] - o.p[0]); p = [o.p[0], o.p[1], w, o.t === "foto" ? (w * o.p[3]) / o.p[2] : Math.max(4, libre[1] - o.p[1])]; }
+      } else if (g.asa >= 0) { const m = pegado(libre, o.id); p = o.p.map((n, i) => (Math.floor(i / 2) === g.asa ? m[i % 2] : n)); }
+      else p = o.p.map((n, i) => n + (i % 2 ? dy : dx));
+      elsYa(a.els.map((x) => (x.id === o.id ? { ...o, p } : x)));
     }
   };
 
@@ -180,95 +374,194 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
     const g = gesto.current, a = ahora.current;
     g.dedos.delete(e.pointerId);
     const modo = g.modo;
-    if (modo === "pinza") { if (g.dedos.size < 2) g.modo = ""; return; }
+    if (g.toque.n >= 2) {
+      // Tras una pinza, el dedo que queda no dibuja. Toque corto con dos dedos deshace; con tres, rehace
+      g.modo = g.dedos.size ? "espera" : "";
+      if (!g.dedos.size && g.toque.quieto && Date.now() - g.toque.t < 450) paso(g.toque.n === 2 ? -1 : 1);
+      return;
+    }
     g.modo = "";
     if (modo === "dibujo" && a.tmp) {
       const q = simplificar(g.crudo, 0.35);
-      if (q.length > 1 && largo({ ...a.tmp, p: q.flat() }) > 1) fijar([...a.els, { ...a.tmp, p: q.flat().map((n) => Math.round(n * 10) / 10) }]);
-      setTmp(null);
+      if (q.length > 1 && largo({ ...a.tmp, p: q.flat() }) > 1) fijar([...a.els, { ...a.tmp, p: q.flat().map(r1) }]);
+      tmpYa(null);
     } else if (modo === "recta" && a.tmp) {
       const [x0, y0, x1, y1] = a.tmp.p, l = Math.hypot(x1 - x0, y1 - y0);
       if (a.herr === "medir") return; // la medida queda a la vista hasta el siguiente gesto
+      if (a.herr === "calibrar") { if (l > 3) setCalib(l); else tmpYa(null); return; }
       if (l > 1.5) {
-        const n: Trazo = a.herr === "curva" ? { ...a.tmp, t: "curva", p: [x0, y0, (x0 + x1) / 2, (y0 + y1) / 2, x1, y1] } : a.tmp;
+        const n: Trazo = { ...a.tmp, p: (a.herr === "curva" ? [x0, y0, (x0 + x1) / 2, (y0 + y1) / 2, x1, y1] : a.tmp.p).map(r1), t: a.herr === "curva" ? "curva" : "linea" };
         fijar([...a.els, n]);
         setSel(n.id);
       }
-      setTmp(null);
-    } else if ((modo === "mover" || modo === "borrar") && a.els !== hist.current.pila[hist.current.i]) fijar(a.els);
+      tmpYa(null);
+    } else if (modo === "caja" && a.tmp) {
+      const t = a.tmp, c = caja(t), foto = a.els.find((x) => x.id === a.sel);
+      tmpYa(null);
+      if (c[2] - c[0] < 3 || c[3] - c[1] < 3) return;
+      if (a.herr !== "recortar") { const n = { ...t, p: t.p.map(r1) }; fijar([...a.els, n]); setSel(n.id); return; }
+      if (!foto?.s || foto.t !== "foto") return;
+      const [x, y, w, h] = foto.p, x0 = Math.max(x, c[0]), y0 = Math.max(y, c[1]), x1 = Math.min(x + w, c[2]), y1 = Math.min(y + h, c[3]);
+      setHerr("mover");
+      if (x1 - x0 < 3 || y1 - y0 < 3) return setAviso({ error: true, texto: "El recuadro quedó por fuera de la foto." });
+      setTrabajo("ajuste");
+      import("@/lib/taller/fotos")
+        .then(({ recortar }) => recortar(foto.s!, (x0 - x) / w, (y0 - y) / h, (x1 - x) / w, (y1 - y) / h))
+        .then((s) => fijar(ahora.current.els.map((q) => (q.id === foto.id ? { ...foto, s, p: [x0, y0, x1 - x0, y1 - y0].map(r1) } : q))))
+        .catch(() => setAviso({ error: true, texto: "No se pudo recortar la foto." }))
+        .finally(() => setTrabajo(""));
+    } else if (modo === "mover" || modo === "borrar") asentar();
   };
 
   const guardarDibujo = () => {
     const limpio = nombre.trim().slice(0, 40) || "Dibujo", dibujo: Dibujo = { nombre: limpio, elementos: els, base };
+    if (JSON.stringify(dibujo).length > 3_600_000) return setAviso({ error: true, texto: "El dibujo pesa demasiado para guardarlo: quita una foto o recórtala. Mientras tanto puedes exportarlo." });
     const nuevo = { ...doc, dibujos: [{ id, nombre: limpio, fecha: new Date().toISOString() }, ...doc.dibujos.filter((x) => x.id !== id)] };
     if (!nube) try { localStorage.setItem(`doble-eme:mesa:${id}`, JSON.stringify(dibujo)); } catch { return setAviso({ error: true, texto: "Este navegador no dejó guardar el dibujo." }); }
     guardar(nuevo, `Guardado «${limpio}».`, (d) => guardarMesa(id, dibujo, d));
   };
-  const bajar = async (formato: "carta" | "plotter") => {
-    const m = componer(nombre.trim() || "Dibujo", base, els);
+  const exportar = async (formato: "carta" | "plotter" | "png" | "svg") => {
+    const titulo = nombre.trim() || "Dibujo", m = componer(titulo, base, els, `Doble Eme · ${titulo}`);
+    setMenu(false);
     if (!m) return setAviso({ error: true, texto: "Todavía no hay nada dibujado." });
-    setBajando(formato);
+    setTrabajo("exportar");
     try {
-      const { descargarMolde } = await import("@/lib/taller/pdf");
-      await descargarMolde(m, formato);
+      if (formato === "png") await (await import("@/lib/taller/fotos")).bajarPng(m.svg, m.ancho, m.alto, titulo);
+      else if (formato === "svg") (await import("@/lib/taller/fotos")).bajar(new Blob([m.svg.replace(/<svg([^>]*?)\swidth="([\d.]+)"\sheight="([\d.]+)"/, '<svg$1 width="$2mm" height="$3mm"')], { type: "image/svg+xml" }), `${titulo}.svg`);
+      else await (await import("@/lib/taller/pdf")).descargarMolde(m, formato);
+      setAviso({ error: false, texto: "Listo, revisa tus descargas." });
     } catch {
-      setAviso({ error: true, texto: "No se pudo armar el PDF. Intenta de nuevo." });
+      setAviso({ error: true, texto: "No se pudo exportar. Intenta de nuevo." });
     }
-    setBajando("");
+    setTrabajo("");
   };
 
-  const elegido = els.find((x) => x.id === sel), medido = tmp ?? (elegido && elegido.t !== "nota" ? elegido : null);
-  const paso10 = vista.k > 0.5, r = 9 / vista.k;
-  const estado = aviso?.texto || (medido ? `Largo: ${cm(largo(medido))}` : HERRAMIENTAS.find((h) => h[0] === herr)![2]);
+  const elegido = els.find((x) => x.id === sel), medido = tmp ?? (elegido && elegido.t !== "nota" && elegido.t !== "foto" ? elegido : null);
+  const paso10 = vista.k > 0.5, r = 9 / vista.k, h = hist.current, lineal = elegido && !esCaja(elegido) && elegido.t !== "nota";
+  const medida = medido && (cerrado(medido) && !armando ? `Contorno: ${cm(largo(medido))} · Área: ${(areaDe(medido) / 100).toFixed(0)} cm²` : `Largo: ${cm(largo(armando ? { ...medido, t: "linea" } : medido))}`);
+  const estado = aviso?.texto || (elegido?.t === "foto" && herr === "mover" ? `Foto de ${cm(elegido.p[2])} × ${cm(elegido.p[3])}` : medida) || AYUDA[herr] || HERRAMIENTAS.find((x) => x[0] === herr)?.[2];
   return (
     <main className="flex h-[100dvh] flex-col bg-noche text-tiza">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-tiza/20 px-3 py-2">
-        <Link href="/admin/taller" className="enlace inline-flex min-h-11 items-center text-[15px] font-medium">Taller</Link>
+      <header className="relative flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-tiza/20 px-3 py-2">
+        <Link href="/admin/taller" className="inline-flex min-h-11 items-center gap-2 pr-2 text-[15px] font-semibold" aria-label="Volver al taller de Doble Eme">
+          <Image src="/marca/mark-blanco.svg" alt="" width={44} height={30} unoptimized /><span className="hidden sm:inline">Taller</span>
+        </Link>
         <label htmlFor="d-nombre" className="sr-only">Nombre del dibujo</label>
         <input id="d-nombre" className="campo min-w-0 flex-1 basis-40" value={nombre} maxLength={40} onChange={(e) => setNombre(e.target.value)} />
-        <button type="button" className={`${BOTON} bg-tiza text-black disabled:opacity-60`} disabled={ocupado} onClick={guardarDibujo}>{ocupado ? "Guardando…" : "Guardar"}</button>
-        <button type="button" className={`${BOTON} border border-tiza/40 disabled:opacity-60`} disabled={Boolean(bajando)} onClick={() => bajar("carta")}>{bajando === "carta" ? "Armando…" : "PDF carta"}</button>
-        <button type="button" className={`${BOTON} border border-tiza/40 disabled:opacity-60`} disabled={Boolean(bajando)} onClick={() => bajar("plotter")}>{bajando === "plotter" ? "Armando…" : "PDF plotter"}</button>
+        <button type="button" className={CHICO} disabled={h.i === 0 && !armando} onClick={() => paso(-1)} title="Ctrl + Z">Deshacer</button>
+        <button type="button" className={CHICO} disabled={h.i >= h.pila.length - 1} onClick={() => paso(1)} title="Ctrl + Mayús + Z">Rehacer</button>
+        <button type="button" className={`${BOTON} bg-tiza text-black`} disabled={ocupado} onClick={guardarDibujo}>{ocupado ? "Guardando…" : "Guardar"}</button>
+        <button type="button" className={`${BOTON} bg-rojo text-black`} aria-expanded={menu} disabled={trabajo === "exportar"} onClick={() => setMenu(!menu)}>{trabajo === "exportar" ? "Armando…" : "Exportar"}</button>
+        {menu && (
+          <div className="absolute right-3 top-full z-20 mt-1 flex w-72 flex-col border border-tiza/30 bg-noche shadow-xl">
+            {([["carta", "PDF en hojas carta", "A tamaño real, para imprimir en casa y pegar"], ["plotter", "PDF para plotter", "A tamaño real, en un solo pliego"], ["png", "Imagen PNG", "Para mandar por WhatsApp o subir"], ["svg", "Vector SVG", "A escala, para Illustrator o Inkscape"]] as const).map(([k, t, d]) => (
+              <button key={k} type="button" className="cursor-pointer border-b border-tiza/15 px-4 py-3 text-left last:border-0 hover:bg-tiza/10" onClick={() => exportar(k)}>
+                <span className="block text-[15px] font-semibold">{t}</span><span className="block text-[13px] text-humo">{d}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div role="toolbar" aria-label="Herramientas" className="flex shrink-0 gap-1 overflow-x-auto border-b border-tiza/20 p-2 lg:w-36 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r">
+        <div role="toolbar" aria-label="Herramientas" className="flex shrink-0 gap-1 overflow-x-auto border-b border-tiza/20 p-2 lg:grid lg:w-60 lg:grid-cols-2 lg:content-start lg:overflow-y-auto lg:border-b-0 lg:border-r">
           {HERRAMIENTAS.map(([k, t]) => (
-            <button key={k} type="button" aria-pressed={herr === k} className={`${BOTON} lg:justify-start ${herr === k ? "bg-rojo text-black" : "hover:bg-tiza/10"}`} onClick={() => { setHerr(k); setTmp(null); setAviso(null); }}>{t}</button>
+            <button key={k} type="button" aria-pressed={herr === k} className={`${BOTON} ${herr === k ? "bg-rojo text-black" : "hover:bg-tiza/10"}`} onClick={() => elegir(k)}>{t}</button>
           ))}
-          <span className="mx-1 w-px shrink-0 bg-tiza/20 lg:mx-0 lg:my-1 lg:h-px lg:w-full" />
-          {COLORES.map(([c, t]) => (
-            <button key={c} type="button" aria-pressed={color === c} aria-label={`Color ${t}`} className={`${BOTON} gap-2 lg:justify-start ${color === c ? "outline outline-2 -outline-offset-2 outline-tiza" : ""}`} onClick={() => setColor(c)}>
-              <span className="h-5 w-5 rounded-full border border-tiza/60" style={{ background: c }} /><span className="hidden lg:inline">{t}</span>
-            </button>
-          ))}
-          <button type="button" aria-pressed={guion} className={`${BOTON} lg:justify-start ${guion ? "bg-tiza/20" : "hover:bg-tiza/10"}`} onClick={() => setGuion(!guion)}>Guiones</button>
-          <span className="mx-1 w-px shrink-0 bg-tiza/20 lg:mx-0 lg:my-1 lg:h-px lg:w-full" />
-          <button type="button" className={`${BOTON} hover:bg-tiza/10 lg:justify-start`} onClick={() => paso(-1)}>Deshacer</button>
-          <button type="button" className={`${BOTON} hover:bg-tiza/10 lg:justify-start`} onClick={() => paso(1)}>Rehacer</button>
-          <button type="button" className={`${BOTON} hover:bg-tiza/10 lg:justify-start`} onClick={() => encajar(base ?? componer("", null, els))}>Ver todo</button>
-          {base && <button type="button" aria-pressed={tenue} className={`${BOTON} lg:justify-start ${tenue ? "bg-tiza/20" : "hover:bg-tiza/10"}`} onClick={() => setTenue(!tenue)}>Molde tenue</button>}
-          {sel && <button type="button" className={`${BOTON} text-rojo hover:bg-tiza/10 lg:justify-start`} onClick={() => { fijar(els.filter((x) => x.id !== sel)); setSel(""); }}>Quitar trazo</button>}
+          <span className="mx-1 w-px shrink-0 bg-tiza/20 lg:col-span-2 lg:mx-0 lg:my-1 lg:h-px lg:w-full" />
+          <button type="button" className={`${BOTON} border border-tiza/40 hover:bg-tiza/10`} disabled={trabajo === "foto"} onClick={() => archivo.current?.click()}>{trabajo === "foto" ? "Abriendo…" : "Traer foto"}</button>
+          <button type="button" className={`${BOTON} border border-tiza/40 hover:bg-tiza/10`} disabled={trabajo === "sello"} onClick={ponerSello}>Sello MM</button>
+          <button type="button" className={`${BOTON} border border-tiza/40 hover:bg-tiza/10 lg:col-span-2`} onClick={ponerEtiqueta}>Etiqueta de pieza</button>
+          <input ref={archivo} type="file" accept="image/*" className="hidden" aria-label="Traer una foto" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) ponerFoto(f); }} />
+          <span className="mx-1 w-px shrink-0 bg-tiza/20 lg:col-span-2 lg:mx-0 lg:my-1 lg:h-px lg:w-full" />
+          <div className="flex shrink-0 items-center gap-1 lg:col-span-2 lg:flex-wrap">
+            {COLORES.map(([c, t]) => (
+              <button key={c} type="button" aria-pressed={color === c} aria-label={`Color ${t}`} className={`inline-flex h-12 w-11 cursor-pointer items-center justify-center ${color === c ? "outline outline-2 -outline-offset-2 outline-tiza" : ""}`} onClick={() => { setColor(c); if (lineal || elegido?.t === "nota") cambiar({ c }); }}>
+                <span className="h-6 w-6 rounded-full border border-tiza/60" style={{ background: c }} />
+              </button>
+            ))}
+            <input type="color" aria-label="Otro color" className="h-10 w-11 cursor-pointer bg-transparent" value={color} onChange={(e) => setColor(e.target.value)} />
+          </div>
+          <label className="flex shrink-0 items-center gap-2 px-2 text-[15px] font-semibold lg:col-span-2">Grosor
+            <select className="campo min-h-11 flex-1" value={grosor} onChange={(e) => { const w = Number(e.target.value); setGrosor(w); if (lineal) cambiar({ w }); }}>
+              <option value={1}>Fino</option><option value={2}>Medio</option><option value={3}>Grueso</option>
+            </select>
+          </label>
+          <button type="button" aria-pressed={guion} className={`${BOTON} ${guion ? "bg-tiza/20" : "hover:bg-tiza/10"}`} onClick={() => { setGuion(!guion); if (lineal) cambiar({ g: !guion }); }}>Guiones</button>
+          <button type="button" aria-pressed={iman} title="Pega los puntos a los extremos y a la cuadrícula" className={`${BOTON} ${iman ? "bg-tiza/20" : "hover:bg-tiza/10"}`} onClick={() => setIman(!iman)}>Imán</button>
+          <button type="button" className={`${BOTON} hover:bg-tiza/10`} onClick={verTodo}>Ver todo</button>
+          {base && <button type="button" aria-pressed={tenue} className={`${BOTON} ${tenue ? "bg-tiza/20" : "hover:bg-tiza/10"}`} onClick={() => setTenue(!tenue)}>Molde tenue</button>}
         </div>
 
-        <svg ref={lienzo} className="min-h-0 w-full flex-1 touch-none select-none bg-white" style={{ cursor: herr === "mano" ? "grab" : "crosshair" }} onPointerDown={abajo} onPointerMove={mueve} onPointerUp={arriba} onPointerCancel={arriba} role="img" aria-label="Mesa de dibujo a tamaño real">
-          <defs>
-            <pattern id="cuadro" width={10} height={10} patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#e4e4e8" strokeWidth={1} vectorEffect="non-scaling-stroke" /></pattern>
-            <pattern id="cuadro5" width={50} height={50} patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#c4c4cc" strokeWidth={1} vectorEffect="non-scaling-stroke" /></pattern>
-          </defs>
-          <g transform={`translate(${vista.x} ${vista.y}) scale(${vista.k})`}>
-            {paso10 && <rect x={-vista.x / vista.k} y={-vista.y / vista.k} width={tam[0] / vista.k} height={tam[1] / vista.k} fill="url(#cuadro)" />}
-            <rect x={-vista.x / vista.k} y={-vista.y / vista.k} width={tam[0] / vista.k} height={tam[1] / vista.k} fill="url(#cuadro5)" />
-            {base && url && <image href={url} width={base.ancho} height={base.alto} opacity={tenue ? 0.3 : 1} style={{ pointerEvents: "none" }} />}
-            <Capa els={els} sel={sel} />
-            {tmp && <path d={camino(tmp)} fill="none" stroke={tmp.c} strokeWidth={2} strokeDasharray={tmp.g ? "7 5" : undefined} strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
-            {elegido && (elegido.t === "linea" || elegido.t === "curva") && (herr === "mover" || herr === "curva") &&
-              puntos({ ...elegido, t: "linea" }).map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={r} fill="#fff" stroke="#ee1c25" strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
-          </g>
-        </svg>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <svg ref={lienzo} className="min-h-0 w-full flex-1 touch-none select-none bg-white" style={{ cursor: herr === "mano" ? "grab" : herr === "mover" ? "default" : "crosshair" }} onPointerDown={abajo} onPointerMove={mueve} onPointerUp={arriba} onPointerCancel={arriba}
+            onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/")); if (f) ponerFoto(f); }} role="img" aria-label="Mesa de dibujo a tamaño real">
+            <defs>
+              <pattern id="cuadro" width={10} height={10} patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#e4e4e8" strokeWidth={1} vectorEffect="non-scaling-stroke" /></pattern>
+              <pattern id="cuadro5" width={50} height={50} patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#c4c4cc" strokeWidth={1} vectorEffect="non-scaling-stroke" /></pattern>
+            </defs>
+            <g transform={`translate(${vista.x} ${vista.y}) scale(${vista.k})`}>
+              {paso10 && <rect x={-vista.x / vista.k} y={-vista.y / vista.k} width={tam[0] / vista.k} height={tam[1] / vista.k} fill="url(#cuadro)" />}
+              <rect x={-vista.x / vista.k} y={-vista.y / vista.k} width={tam[0] / vista.k} height={tam[1] / vista.k} fill="url(#cuadro5)" />
+              {base && url && <image href={url} width={base.ancho} height={base.alto} opacity={tenue ? 0.3 : 1} style={{ pointerEvents: "none" }} />}
+              <Capa els={els} sel={sel} />
+              {tmp && <path d={camino(armando ? { ...tmp, t: "linea" } : tmp)} fill="none" stroke={tmp.c} strokeWidth={ANCHOS[tmp.w ?? 2]} strokeDasharray={tmp.g ? "7 5" : undefined} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+              {tmp?.f === "hilo" && <path d={flechas(tmp)} fill={tmp.c} />}
+              {armando && puntos({ ...tmp!, t: "linea" }).map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={i ? r * 0.55 : r} fill={i ? tmp!.c : "#fff"} stroke="#ee1c25" strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
+              {elegido && !elegido.fijo && (herr === "mover" || (herr === "curva" && elegido.t === "curva")) &&
+                asas(elegido).map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={r} fill="#fff" stroke="#ee1c25" strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
+            </g>
+          </svg>
+
+          {(elegido || armando || calib || herr === "calibrar" || herr === "recortar") && (
+            <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-t border-tiza/20 bg-tiza/5 p-2" aria-label="Opciones de lo elegido">
+              {armando && <><button type="button" className={`${BOTON} bg-rojo text-black`} onClick={cerrarPieza}>Cerrar pieza</button><button type="button" className={CHICO} onClick={() => tmpYa(null)}>Cancelar</button></>}
+              {calib && elegido?.t === "foto" && (
+                <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); aplicarEscala(); }}>
+                  <label htmlFor="d-real" className="shrink-0 text-[15px] font-semibold">Esa línea mide en la realidad</label>
+                  <input id="d-real" className="campo w-24" inputMode="decimal" autoFocus value={real} onChange={(e) => setReal(e.target.value)} /><span className="text-[15px]">cm</span>
+                  <button type="submit" className={`${BOTON} bg-rojo text-black`}>Poner a escala</button>
+                </form>
+              )}
+              {(herr === "calibrar" || herr === "recortar") && <button type="button" className={CHICO} onClick={() => elegir("mover")}>Cancelar</button>}
+              {elegido && !armando && herr !== "calibrar" && herr !== "recortar" && (
+                <>
+                  {elegido.t === "foto" && (
+                    <>
+                      <button type="button" aria-pressed={Boolean(elegido.fijo)} className={`${BOTON} ${elegido.fijo ? "bg-tiza text-black" : "border border-tiza/30 hover:bg-tiza/10"}`} onClick={() => cambiar({ fijo: !elegido.fijo })}>{elegido.fijo ? "Soltar" : "Fijar"}</button>
+                      <button type="button" className={`${BOTON} bg-rojo text-black`} onClick={() => elegir("calibrar")}>Poner a escala</button>
+                      <label className="flex shrink-0 items-center gap-2 text-[15px] font-semibold">Transparencia
+                        <input type="range" min={0.1} max={1} step={0.05} value={elegido.o ?? 1} className="w-28 accent-rojo" onChange={(e) => cambiar({ o: Number(e.target.value) }, false)} onPointerUp={asentar} onKeyUp={asentar} onBlur={asentar} />
+                      </label>
+                      <button type="button" className={CHICO} onClick={() => elegir("recortar")}>Recortar</button>
+                      {([["bn", "Blanco y negro"], ["contraste", "Más contraste"], ["aclarar", "Aclarar"], ["girar", "Girar"], ["izq", "Enderezar −1°"], ["der", "Enderezar +1°"], ["voltear", "Voltear"]] as const).map(([k, t]) => (
+                        <button key={k} type="button" className={CHICO} disabled={trabajo === "ajuste"} onClick={() => ajusteFoto(k)}>{t}</button>
+                      ))}
+                    </>
+                  )}
+                  {elegido.t === "nota" && (
+                    <><label htmlFor="d-nota" className="sr-only">Texto de la nota</label>
+                      <textarea id="d-nota" className="campo min-h-24 w-72 shrink-0" rows={3} maxLength={300} value={elegido.s ?? ""} onFocus={(e) => { if (e.target.value === "Nota") e.target.select(); }} onChange={(e) => cambiar({ s: e.target.value }, false)} onBlur={asentar} /></>
+                  )}
+                  {cerrado(elegido) && (
+                    <label className="flex shrink-0 items-center gap-2 text-[15px] font-semibold">Margen de costura
+                      <select className="campo min-h-11" value={elegido.m ?? 0} onChange={(e) => cambiar({ m: Number(e.target.value) })}>
+                        {[0, 5, 7, 10, 12, 15, 20, 30].map((v) => <option key={v} value={v}>{v ? cm(v) : "Sin margen"}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {lineal && <button type="button" className={CHICO} onClick={() => cambiar(transformar(elegido, "espejo"))}>Espejo</button>}
+                  {elegido.t !== "nota" && elegido.t !== "foto" && <button type="button" className={CHICO} onClick={() => cambiar(transformar(elegido, "girar"))}>Girar</button>}
+                  <button type="button" className={CHICO} onClick={duplicar}>Duplicar</button>
+                  <button type="button" className={`${CHICO} text-rojo`} onClick={quitar}>Quitar</button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       <p role="status" className={`border-t border-tiza/20 px-4 py-2 text-[15px] ${aviso?.error ? "text-rojo" : ""}`}>
-        {estado} <span className="text-humo">· Cuadrícula de {paso10 ? "1 cm y 5 cm" : "5 cm"}. Dos dedos para acercar y mover.</span>
+        {estado} <span className="text-humo">· Cuadrícula de {paso10 ? "1 cm y 5 cm" : "5 cm"}. Dos dedos mueven y acercan; un toque con dos dedos deshace.</span>
       </p>
     </main>
   );

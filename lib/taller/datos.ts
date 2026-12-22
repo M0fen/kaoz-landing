@@ -55,17 +55,27 @@ export function docValido(v: unknown): Doc {
 
 /** Un molde listo para dibujar o imprimir: SVG en milímetros. */
 export type Molde = { nombre: string; svg: string; ancho: number; alto: number };
-export type Trazo = { id: string; t: "trazo" | "linea" | "curva" | "nota"; p: number[]; c: string; g?: boolean; s?: string };
+/** Lo que se dibuja en la mesa. p son coordenadas en mm; en foto y elipse, p = [x, y, ancho, alto]. */
+export type Trazo = {
+  id: string; t: "trazo" | "linea" | "curva" | "nota" | "pieza" | "elipse" | "foto"; p: number[]; c: string;
+  g?: boolean; s?: string; w?: number; m?: number; o?: number; f?: "hilo" | "piquete"; fijo?: boolean;
+};
 export type Dibujo = { nombre: string; elementos: Trazo[]; base: Molde | null };
 
 export function dibujoValido(v: unknown): Dibujo {
   const x = obj(v), b = obj(x.base), svg = typeof b.svg === "string" ? b.svg : "";
   return {
     nombre: txt(x.nombre, 40) || "Sin nombre",
-    elementos: lista(x.elementos).slice(0, 4000).map((e) => {
-      const o = obj(e), t = (["trazo", "linea", "curva", "nota"] as const).find((k) => k === o.t) ?? "trazo";
-      return { id: id(o.id), t, p: lista(o.p).slice(0, 6000).map((n) => Math.round(Number(n) * 10) / 10).filter(Number.isFinite), c: /^#[0-9a-f]{6}$/i.test(String(o.c)) ? String(o.c) : "#111111", ...(o.g === true ? { g: true } : {}), ...(t === "nota" ? { s: txt(o.s, 120) } : {}) };
-    }).filter((e) => e.p.length >= 2),
+    elementos: lista(x.elementos).slice(0, 4000).map((e): Trazo => {
+      const o = obj(e), t = (["trazo", "linea", "curva", "nota", "pieza", "elipse", "foto"] as const).find((k) => k === o.t) ?? "trazo";
+      const foto = t === "foto" && typeof o.s === "string" && /^data:image\/(jpeg|png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(o.s) && o.s.length < 1_600_000 ? o.s : "";
+      const n = (v: unknown, min: number, max: number) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Number(v))) : undefined);
+      return {
+        id: id(o.id), t, p: lista(o.p).slice(0, 6000).map((v) => Math.round(Number(v) * 10) / 10).filter(Number.isFinite), c: /^#[0-9a-f]{6}$/i.test(String(o.c)) ? String(o.c) : "#111111",
+        ...(o.g === true ? { g: true } : {}), ...(t === "nota" ? { s: txt(o.s, 300) } : {}), ...(foto ? { s: foto } : {}), ...(o.fijo === true ? { fijo: true } : {}),
+        ...(o.f === "hilo" || o.f === "piquete" ? { f: o.f } : {}), ...(n(o.w, 1, 3) ? { w: n(o.w, 1, 3) } : {}), ...(n(o.m, 0, 40) ? { m: n(o.m, 0, 40) } : {}), ...(n(o.o, 0.1, 1) !== undefined && t === "foto" ? { o: n(o.o, 0.1, 1) } : {}),
+      };
+    }).filter((e) => e.p.length >= 2 && (e.t !== "foto" || (e.s && e.p.length === 4))),
     base: svg && svg.length < 3_000_000 && !/<script|\son\w+=|javascript:/i.test(svg) ? { nombre: txt(b.nombre, 80), svg, ancho: Number(b.ancho) || 1000, alto: Number(b.alto) || 1000 } : null,
   };
 }

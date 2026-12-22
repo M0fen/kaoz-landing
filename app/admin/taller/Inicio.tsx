@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { DISENOS, GRUPOS, type Doc } from "@/lib/taller/datos";
 import { borrarMesa } from "./acciones";
@@ -7,7 +8,7 @@ import { useDoc } from "./useDoc";
 
 const fecha = (iso: string) => (iso ? new Date(iso).toLocaleDateString("es-CO", { dateStyle: "medium", timeZone: "America/Bogota" }) : "");
 const PUERTAS = [
-  ["/admin/taller/mesa", "Mesa de dibujo", "Dibuja a tamaño real con lápiz o con el dedo, sobre un molde o en blanco."],
+  ["/admin/taller/mesa", "Mesa de dibujo", "Dibuja a tamaño real, calca tus fotos a escala, arma piezas con margen de costura y exporta."],
   ["/admin/taller/medidas", "Medidas", "Guarda las medidas de cada persona para sacar sus moldes."],
   ["/admin/taller/pava", "Pava Desfase", "La pava de ala en espiral, con vista 3D y moldes."],
 ];
@@ -22,8 +23,9 @@ export function Inicio({ doc: inicial, nube }: { doc: Doc; nube: boolean }) {
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-10 md:pt-16">
       <Link href="/admin" className="enlace inline-flex min-h-11 items-center text-[15px] font-medium">Volver al panel</Link>
-      <h1 className="gotica mt-4 text-6xl md:text-7xl">Taller de moldes</h1>
-      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-tiza/85">Saca un molde base a la medida, dibuja tus cambios encima y descárgalo a tamaño real.</p>
+      <Image src="/marca/mark-blanco.svg" alt="Doble Eme" width={118} height={80} unoptimized className="mt-6" />
+      <h1 className="gotica mt-4 text-6xl md:text-7xl">Taller Doble Eme</h1>
+      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-tiza/85">Tu mesa de trabajo, Eme: saca un molde base a la medida, dibuja o calca encima y llévatelo a tamaño real.</p>
 
       <div className="mt-10 grid gap-4 md:grid-cols-3">
         {PUERTAS.map(([href, titulo, texto]) => (
