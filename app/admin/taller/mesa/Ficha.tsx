@@ -1,33 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Molde } from "@/lib/taller/datos";
+import type { FichaDatos as Datos, FilaFicha as Fila, Molde } from "@/lib/taller/datos";
 
-type Fila = { que: string; cuanto: string; unidad: string; precio: string };
-type Datos = { ref: string; talla: string; descripcion: string; pasos: string; foto: string; filas: Fila[]; mano: string; otros: string; margen: string };
-const VACIA: Datos = { ref: "", talla: "", descripcion: "", pasos: "", foto: "", filas: [{ que: "Tela principal", cuanto: "", unidad: "m", precio: "" }, { que: "Hilo", cuanto: "1", unidad: "und", precio: "" }], mano: "", otros: "", margen: "100" };
+export const VACIA: Datos = { ref: "", talla: "", descripcion: "", pasos: "", foto: "", filas: [{ que: "Tela principal", cuanto: "", unidad: "m", precio: "" }, { que: "Hilo", cuanto: "1", unidad: "und", precio: "" }], mano: "", otros: "", margen: "100" };
 const BOTON = "inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center px-4 text-[15px] font-semibold disabled:opacity-50";
 const num = (t: string) => Number(String(t).replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, "")) || 0;
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-CO")}`;
 const imagenDe = (src: string) => new Promise<HTMLImageElement>((bien, mal) => { const i = new Image(); i.onload = () => bien(i); i.onerror = mal; i.src = src; });
 
 /** Ficha técnica de la prenda: datos, materiales y costos en pesos, lista para producción o para cotizar. */
-export default function Ficha({ id, nombre, molde, cerrar }: { id: string; nombre: string; molde: Molde | null; cerrar: () => void }) {
-  const [d, setD] = useState<Datos>(VACIA);
-  const [listo, setListo] = useState(false);
+export default function Ficha({ datos: d, cambiar: setD, nombre, molde, cerrar }: { datos: Datos; cambiar: (d: Datos) => void; nombre: string; molde: Molde | null; cerrar: () => void }) {
   const [aviso, setAviso] = useState("");
   const [bajando, setBajando] = useState(false);
-  const llave = `doble-eme:ficha:${id}`;
   useEffect(() => {
-    // La ficha de cada dibujo queda en este dispositivo
-    try { const g = JSON.parse(localStorage.getItem(llave) ?? "null"); if (g?.filas) setD({ ...VACIA, ...g }); } catch {}
-    setListo(true);
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") cerrar(); };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { if (listo) try { localStorage.setItem(llave, JSON.stringify(d)); } catch { setAviso("Este navegador no dejó guardar la ficha (quizá por la foto)."); } }, [d, listo, llave]);
 
   const fila = (i: number, c: Partial<Fila>) => setD({ ...d, filas: d.filas.map((f, j) => (j === i ? { ...f, ...c } : f)) });
   const materiales = d.filas.reduce((s, f) => s + num(f.cuanto) * num(f.precio), 0), costo = materiales + num(d.mano) + num(d.otros), precio = costo * (1 + num(d.margen) / 100);
@@ -105,7 +96,7 @@ export default function Ficha({ id, nombre, molde, cerrar }: { id: string; nombr
                 <label className={`${BOTON} border border-tiza/30`}>{d.foto ? "Cambiar foto" : "Poner foto"}<input type="file" accept="image/*" className="hidden" onChange={(e) => { foto(e.target.files?.[0]); e.target.value = ""; }} /></label>
                 {d.foto && <button type="button" className={`${BOTON} text-rojo`} onClick={() => setD({ ...d, foto: "" })}>Quitar</button>}
               </div>
-              <p className="mt-2 text-[14px] text-humo">{molde ? "El dibujo del molde sale en la ficha solo." : "Este dibujo está vacío: la ficha sale sin molde."}</p>
+              <p className="mt-2 text-[14px] text-humo">{molde ? "El dibujo del molde sale en la ficha solo." : "Este dibujo está vacío: la ficha sale sin molde."} La ficha se guarda con el dibujo, al tocar Guardar en la mesa.</p>
             </div>
           </section>
           <section className="space-y-4">

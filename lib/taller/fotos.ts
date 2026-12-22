@@ -82,3 +82,10 @@ export function bajar(b: Blob, nombre: string) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
+
+/** Una foto más liviana: 80 % del tamaño y algo más de compresión. Para que el dibujo quepa al guardar. */
+export async function aligerar(src: string): Promise<string> {
+  const img = await cargar(src), [c, x] = lienzo(img.naturalWidth * 0.8, img.naturalHeight * 0.8);
+  x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.7);
+}

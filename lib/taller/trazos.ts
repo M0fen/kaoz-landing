@@ -243,7 +243,7 @@ export function pinza(e: Trazo, m: P, ancho: number, hondo: number): Trazo[] {
 }
 
 /** Abrir para dar vuelo: el borde tocado (el ruedo) crece los milímetros pedidos y el borde opuesto queda igual, como cortar y abrir en muchos puntos. */
-export function darVuelo(e: Trazo, m: P, extra: number): Trazo | null {
+export function darVuelo(e: Trazo, m: P, extra: number): { pieza: Trazo; mapa: (p: P) => P } | null {
   const q0 = puntos(e), ruedo = bordeEn(e, m).p, A = ruedo[0], B = ruedo[ruedo.length - 1], L = d2(A, B);
   if (L < 10) return null;
   const d: P = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], medio = ruedo[Math.floor(ruedo.length / 2)], nn = adentro(q0, A, B, ruedo.length > 2 ? [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2] : medio);
@@ -253,12 +253,22 @@ export function darVuelo(e: Trazo, m: P, extra: number): Trazo | null {
   const giro = Math.min(2.6, extra / T), R = L / giro - 0, fino: P[] = [];
   // Cada lado se parte en tramos de un centímetro para que pueda curvarse
   for (let i = 0; i < q0.length; i++) { const a = q0[i], b = q0[(i + 1) % q0.length], k = Math.max(1, Math.ceil(d2(a, b) / 10)); for (let j = 0; j < k; j++) fino.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]); }
-  const nuevo = fino.map((p): P => {
+  const mapa = (p: P): P => {
     const [s_, t] = st(p), fi = (s_ / L - 0.5) * giro, r = R + (T - t), x = r * Math.sin(fi), y = R + T - r * Math.cos(fi);
     return [A[0] + d[0] * (L / 2 + x) + nn[0] * y, A[1] + d[1] * (L / 2 + x) + nn[1] * y];
-  });
-  const limpio = simplificar([...nuevo, nuevo[0]], 0.25).slice(0, -1);
-  return { ...e, p: limpio.flat().map(r1) };
+  };
+  const nuevo = fino.map(mapa), limpio = simplificar([...nuevo, nuevo[0]], 0.25).slice(0, -1);
+  return { pieza: { ...e, p: limpio.flat().map(r1) }, mapa };
+}
+
+/** Un contorno a lápiz o un círculo, convertido en pieza de puntos: así se le puede dar margen, desdoblar, poner pinzas o abrir. */
+export function aPieza(e: Trazo): Trazo | null {
+  let q = e.t === "elipse" ? Array.from({ length: 48 }, (_, i): P => [e.p[0] + e.p[2] / 2 + (Math.cos((i * Math.PI) / 24) * e.p[2]) / 2, e.p[1] + e.p[3] / 2 + (Math.sin((i * Math.PI) / 24) * e.p[3]) / 2]) : simplificar(puntos(e), 0.6);
+  if (q.length > 3 && d2(q[0], q[q.length - 1]) < 8) q = q.slice(0, -1);
+  if (q.length < 3) return null;
+  const { g: _g, f: _f, ...resto } = e;
+  void _g; void _f;
+  return { ...resto, t: "pieza", p: q.flat().map(r1), ...(e.g ? { g: true } : {}) };
 }
 
 /** Tallas vecinas de una pieza: crece o se encoge en ancho y largo desde su centro, una copia por talla. Es un escalado proporcional. */

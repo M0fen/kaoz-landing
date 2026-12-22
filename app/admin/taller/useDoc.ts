@@ -20,20 +20,21 @@ export function useDoc(inicial: Doc, nube: boolean) {
       if (d) setDoc(docValido(JSON.parse(d)));
     } catch {}
   }, [nube]);
-  const guardar = (nuevo: Doc, hecho: string, nubeF: (d: Doc) => Promise<{ ok: boolean; error?: string }> = guardarTaller) =>
+  const guardar = (nuevo: Doc, hecho: string, nubeF: (d: Doc) => Promise<{ ok: boolean; error?: string }> = guardarTaller, hechoF?: () => void) =>
     iniciar(async () => {
       if (!nube) {
         try {
           localStorage.setItem(LOCAL, JSON.stringify(nuevo));
           setDoc(nuevo);
           setAviso({ error: false, texto: `${hecho} Queda solo en este navegador.` });
+          hechoF?.();
         } catch {
           setAviso({ error: true, texto: "Este navegador no dejó guardar." });
         }
         return;
       }
       const r = await nubeF(nuevo);
-      if (r.ok) { setDoc(nuevo); setAviso({ error: false, texto: hecho }); }
+      if (r.ok) { setDoc(nuevo); setAviso({ error: false, texto: hecho }); hechoF?.(); }
       else setAviso({ error: true, texto: r.error ?? "No se pudo guardar. Intenta de nuevo." });
     });
   return { doc, guardar, aviso, setAviso, ocupado };

@@ -9,7 +9,9 @@ const m2 = (mm: number) => (mm / 1000).toFixed(2).replace(".", ",");
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-CO")}`;
 const GUARDA = "doble-eme:corte";
 
-export default function Corte({ fuentes, nombre, cerrar }: { fuentes: Fuente[]; nombre: string; cerrar: () => void }) {
+export type MemoriaCorte = { n: number; cant: Record<number, number>; doblez: Record<number, boolean>; acostada: Record<number, boolean> };
+
+export default function Corte({ fuentes, nombre, cerrar, memoria, recordar }: { fuentes: Fuente[]; nombre: string; cerrar: () => void; memoria: MemoriaCorte | null; recordar: (m: MemoriaCorte) => void }) {
   const [piezas, setPiezas] = useState<PiezaCorte[] | null>(null);
   const [error, setError] = useState("");
   const [cant, setCant] = useState<Record<number, number>>({});
@@ -34,7 +36,12 @@ export default function Corte({ fuentes, nombre, cerrar }: { fuentes: Fuente[]; 
       // Lo que ella usó la última vez
       if (g?.o?.ancho > 0) { setO((x) => ({ ...x, ...g.o, doblada: false })); setAnchoTxt(String(g.o.ancho / 10)); setPrecio(String(g.precio ?? "")); }
     } catch {}
-    detectar(fuentes).then((p) => { if (vivo) { setPiezas(p); setCant(Object.fromEntries(p.map((x) => [x.id, 1]))); } }).catch(() => vivo && setError("No se pudieron leer las piezas del molde."));
+    detectar(fuentes).then((p) => { if (!vivo) return;
+      setPiezas(p);
+      // Si son las mismas piezas de la vez pasada, vuelven sus cantidades y marcas
+      if (memoria && memoria.n === p.length) { setCant(memoria.cant); setDoblez(memoria.doblez); setAcostada(memoria.acostada); if (Object.values(memoria.doblez).some(Boolean)) setO((x) => ({ ...x, doblada: true })); }
+      else setCant(Object.fromEntries(p.map((x) => [x.id, 1])));
+    }).catch(() => vivo && setError("No se pudieron leer las piezas del molde."));
     const ojo = new ResizeObserver(() => caja.current && setVista([caja.current.clientWidth, caja.current.clientHeight]));
     if (caja.current) ojo.observe(caja.current);
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") cerrar(); };
@@ -49,6 +56,10 @@ export default function Corte({ fuentes, nombre, cerrar }: { fuentes: Fuente[]; 
   // El ancho de la tela llena el alto de la vista; si el largo no cabe, se recorre hacia la derecha
   const k = plan ? Math.min(2, Math.max((vista[1] - 64) / plan.util, 0.2)) : 1;
   useEffect(() => { if (lienzo.current && piezas && plan) pintar(lienzo.current, piezas, plan, o, k, sel, malos); }, [piezas, plan, o, k, sel, malos]);
+  useEffect(() => {
+    if (piezas) recordar({ n: piezas.length, cant, doblez, acostada });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [piezas, cant, doblez, acostada]);
   useEffect(() => { try { localStorage.setItem(GUARDA, JSON.stringify({ o, precio })); } catch {} }, [o, precio]);
 
   const cambia = (f: () => void) => { f(); setMano(null); setSel(-1); };

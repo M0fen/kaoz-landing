@@ -17,6 +17,13 @@ const NOTAS: Record<string, string> = {
   theWhiteInsideOfThisBoxShouldMeasure: "El interior blanco de esta caja debe medir", theBlackOutsideOfThisBoxShouldMeasure: "El borde negro de esta caja debe medir", supportFreeSewingBecomeAPatron: "Molde base de FreeSewing, código abierto",
 };
 
+/** Rótulos que FreeSewing escribe sobre líneas del molde. */
+const LINEAS: Record<string, string> = {
+  chestLine: "Línea de pecho", waistLine: "Línea de cintura", hipLine: "Línea de cadera", matchHere: "Casar aquí", cutUndercollarSmaller: "Cortar el bajo cuello un poco más pequeño", flatFelledSeamAllowance: "Margen para costura tumbada",
+  flbFacingSide: "Lado de la vista", flbLiningSide: "Lado del forro", centerBack: "Centro atrás", centerFront: "Centro adelante", fold: "Doblar aquí", foldHere: "Doblar aquí", jseamStitchLine: "Pespunte de la bragueta",
+  leftSide: "Lado izquierdo", rightSide: "Lado derecho", rightLegSeamAllowance: "Margen de costura, pierna derecha", rightLegSeamline: "Costura, pierna derecha", leftLegSeamAllowance: "Margen de costura, pierna izquierda", leftLegSeamline: "Costura, pierna izquierda",
+};
+
 /** Traduce los textos del SVG y deja sus medidas sin unidad, para poder usarlo a escala (1 unidad = 1 mm). */
 export function alEspanol(svg: string, nombre: string, para: string) {
   const hoy = new Date().toLocaleDateString("es-CO", { dateStyle: "long" });
@@ -28,6 +35,11 @@ export function alEspanol(svg: string, nombre: string, para: string) {
     .replace(/>([^<>]+)</g, (todo, t: string) => {
       const s = t.trim();
       if (!s) return todo;
+      if (/^BO+Bs$/.test(s)) return "><";
+      if (s === "FreeSewing.org/patrons/join") return ">freesewing.org<";
+      if (s.includes("&#8220;")) return `>${s.replace(/(\d+)&#8220;/g, (_, n: string) => `${(Number(n) * 2.54).toFixed(2).replace(".", ",")} cm`).replace(/ x /g, " × ").replace(/plugin-annotations:(\w+)/g, (_, k: string) => NOTAS[k] ?? k)} <`;
+      // Rótulos sobre líneas, a veces repetidos a lo largo: «simon:chestLine     simon:chestLine»
+      if (/^((\w+:)?[A-Za-z]+)(\s|&#160;)+(\w+:)?[A-Za-z]+/.test(s) || LINEAS[s.replace(/^\w+:/, "")]) { const r = s.replace(/(\w+:)?([A-Za-z]+)/g, (m, _p, k: string) => (m.startsWith("&#") || /^\d/.test(k) ? m : LINEAS[k] ?? PARTES[k] ?? m)); if (r !== s) return `>${r} <`; }
       if (/^(\w+:)?[A-Za-z]+$/.test(s)) { const es = PARTES[s.replace(/^\w+:/, "")]; return es ? `>${es} <` : todo; }
       if (/^[A-Z][a-z]+day, /.test(s)) return `>${hoy} <`;
       if (/\( ephemeral \)/.test(s)) return `>${nombre}, ${para} <`;

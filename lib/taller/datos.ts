@@ -63,7 +63,20 @@ export type Trazo = {
   id: string; t: "trazo" | "linea" | "curva" | "nota" | "pieza" | "elipse" | "foto"; p: number[]; c: string;
   g?: boolean; s?: string; w?: number; m?: number; o?: number; f?: "hilo" | "piquete"; fijo?: boolean;
 };
-export type Dibujo = { nombre: string; elementos: Trazo[]; base: Molde | null };
+/** Ficha técnica de la prenda: se guarda con su dibujo. */
+export type FilaFicha = { que: string; cuanto: string; unidad: string; precio: string };
+export type FichaDatos = { ref: string; talla: string; descripcion: string; pasos: string; foto: string; filas: FilaFicha[]; mano: string; otros: string; margen: string };
+export type Dibujo = { nombre: string; elementos: Trazo[]; base: Molde | null; ficha?: FichaDatos };
+
+export function fichaValida(v: unknown): FichaDatos | undefined {
+  const o = obj(v);
+  if (!Array.isArray(o.filas)) return undefined;
+  const foto = typeof o.foto === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.foto) && o.foto.length < 600_000 ? o.foto : "";
+  return {
+    ref: txt(o.ref, 40), talla: txt(o.talla, 20), descripcion: txt(o.descripcion, 600), pasos: txt(o.pasos, 2500), foto, mano: txt(o.mano, 14), otros: txt(o.otros, 14), margen: txt(o.margen, 6),
+    filas: o.filas.slice(0, 40).map((f) => ({ que: txt(obj(f).que, 60), cuanto: txt(obj(f).cuanto, 10), unidad: txt(obj(f).unidad, 6) || "und", precio: txt(obj(f).precio, 14) })),
+  };
+}
 
 function trazoValido(e: unknown): Trazo {
   const o = obj(e), t = (["trazo", "linea", "curva", "nota", "pieza", "elipse", "foto"] as const).find((k) => k === o.t) ?? "trazo";
@@ -78,7 +91,9 @@ function trazoValido(e: unknown): Trazo {
 
 export function dibujoValido(v: unknown): Dibujo {
   const x = obj(v), b = obj(x.base), svg = typeof b.svg === "string" ? b.svg : "";
+  const ficha = fichaValida(x.ficha);
   return {
+    ...(ficha ? { ficha } : {}),
     nombre: txt(x.nombre, 40) || "Sin nombre",
     elementos: lista(x.elementos).slice(0, 4000).map(trazoValido).filter((e) => e.p.length >= 2 && (e.t !== "foto" || (e.s && e.p.length === 4))),
     base: svg && svg.length < 3_000_000 && !/<script|\son\w+=|javascript:/i.test(svg) ? { nombre: txt(b.nombre, 80), svg, ancho: Number(b.ancho) || 1000, alto: Number(b.alto) || 1000 } : null,
