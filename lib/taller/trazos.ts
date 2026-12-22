@@ -209,3 +209,68 @@ export function bordeEn(e: Trazo, m: P): { p: P[]; l: number } {
   for (let i = ini; i <= fin; i++) out.push(seg(i)[1]);
   return { p: out, l: out.reduce((s, a, i) => (i ? s + d2(a, out[i - 1]) : 0), 0) };
 }
+
+// ---------- Transformaciones de patronaje (sobre piezas hechas punto por punto) ----------
+const r1 = (n: number) => Math.round(n * 10) / 10;
+/** El lado de la pieza más cercano a m: índice del primer punto y el punto más cercano sobre ese lado. */
+function ladoEn(q: P[], m: P) {
+  let i0 = 0, min = Infinity, pie: P = q[0];
+  for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], l = d2(a, b) || 1, t = Math.max(0, Math.min(1, ((m[0] - a[0]) * (b[0] - a[0]) + (m[1] - a[1]) * (b[1] - a[1])) / (l * l))), c: P = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])], d = d2(m, c); if (d < min) { min = d; i0 = i; pie = c; } }
+  return { i: i0, pie };
+}
+/** Hacia adentro de la pieza, perpendicular al tramo a→b. */
+function adentro(q: P[], a: P, b: P, desde: P): P {
+  const l = d2(a, b) || 1, n: P = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+  return dentro(q, [desde[0] + n[0] * 2, desde[1] + n[1] * 2]) ? n : [-n[0], -n[1]];
+}
+
+/** Media pieza → pieza entera: se refleja sobre el lado tocado, que es el doblez. */
+export function desdoblar(e: Trazo, m: P): Trazo {
+  const q = puntos(e), n = q.length, { i } = ladoEn(q, m), a = q[i], b = q[(i + 1) % n], l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
+  const espejo = (p: P): P => { const t = ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l2, x = a[0] + t * (b[0] - a[0]), y = a[1] + t * (b[1] - a[1]); return [2 * x - p[0], 2 * y - p[1]]; };
+  // De b se da la vuelta hasta a; de ahí se vuelve por el reflejo
+  const ida: P[] = [];
+  for (let k = 1; k <= n; k++) ida.push(q[(i + k) % n]);
+  return { ...e, p: [...ida, ...ida.slice(1, -1).reverse().map(espejo)].flat().map(r1) };
+}
+
+/** Una pinza sobre el lado tocado: dos patas y su eje, del ancho y largo dados. Son marcas; el contorno no cambia. */
+export function pinza(e: Trazo, m: P, ancho: number, hondo: number): Trazo[] {
+  const q = puntos(e), n = q.length, { i, pie } = ladoEn(q, m), a = q[i], b = q[(i + 1) % n], l = d2(a, b) || 1, d: P = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], nn = adentro(q, a, b, pie);
+  const p1: P = [pie[0] - (d[0] * ancho) / 2, pie[1] - (d[1] * ancho) / 2], p2: P = [pie[0] + (d[0] * ancho) / 2, pie[1] + (d[1] * ancho) / 2], punta: P = [pie[0] + nn[0] * hondo, pie[1] + nn[1] * hondo];
+  const linea = (u: P, v: P, g = false): Trazo => ({ id: `${Date.now()}${Math.round(Math.random() * 9999)}`, t: "linea", c: e.c, p: [...u, ...v].map(r1), ...(g ? { g: true, w: 1 } : {}) });
+  return [linea(p1, punta), linea(p2, punta), linea(pie, punta, true)];
+}
+
+/** Abrir para dar vuelo: el borde tocado (el ruedo) crece los milímetros pedidos y el borde opuesto queda igual, como cortar y abrir en muchos puntos. */
+export function darVuelo(e: Trazo, m: P, extra: number): Trazo | null {
+  const q0 = puntos(e), ruedo = bordeEn(e, m).p, A = ruedo[0], B = ruedo[ruedo.length - 1], L = d2(A, B);
+  if (L < 10) return null;
+  const d: P = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], medio = ruedo[Math.floor(ruedo.length / 2)], nn = adentro(q0, A, B, ruedo.length > 2 ? [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2] : medio);
+  const st = (p: P): P => [(p[0] - A[0]) * d[0] + (p[1] - A[1]) * d[1], (p[0] - A[0]) * nn[0] + (p[1] - A[1]) * nn[1]];
+  const T = Math.max(...q0.map((p) => st(p)[1]));
+  if (T < 10) return null;
+  const giro = Math.min(2.6, extra / T), R = L / giro - 0, fino: P[] = [];
+  // Cada lado se parte en tramos de un centímetro para que pueda curvarse
+  for (let i = 0; i < q0.length; i++) { const a = q0[i], b = q0[(i + 1) % q0.length], k = Math.max(1, Math.ceil(d2(a, b) / 10)); for (let j = 0; j < k; j++) fino.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]); }
+  const nuevo = fino.map((p): P => {
+    const [s_, t] = st(p), fi = (s_ / L - 0.5) * giro, r = R + (T - t), x = r * Math.sin(fi), y = R + T - r * Math.cos(fi);
+    return [A[0] + d[0] * (L / 2 + x) + nn[0] * y, A[1] + d[1] * (L / 2 + x) + nn[1] * y];
+  });
+  const limpio = simplificar([...nuevo, nuevo[0]], 0.25).slice(0, -1);
+  return { ...e, p: limpio.flat().map(r1) };
+}
+
+/** Tallas vecinas de una pieza: crece o se encoge en ancho y largo desde su centro, una copia por talla. Es un escalado proporcional. */
+export function escalar(e: Trazo, dAncho: number, dLargo: number, arriba: number, abajo: number): Trazo[] {
+  const c = caja({ ...e, m: 0 }), w = c[2] - c[0] || 1, h = c[3] - c[1] || 1, cx = (c[0] + c[2]) / 2, cy = (c[1] + c[3]) / 2, out: Trazo[] = [];
+  for (let k = -abajo; k <= arriba; k++) {
+    if (!k) continue;
+    const fx = (w + k * dAncho) / w, fy = (h + k * dLargo) / h, id = `${Date.now()}${k + 50}${Math.round(Math.random() * 999)}`, color = k > 0 ? "#1456c4" : "#0d8a4f";
+    if (fx <= 0.2 || fy <= 0.2) continue;
+    const p = esCaja(e) ? [cx - (w * fx) / 2, cy - (h * fy) / 2, w * fx, h * fy] : e.p.map((n, i) => (i % 2 ? cy + (n - cy) * fy : cx + (n - cx) * fx));
+    out.push({ ...e, id, c: color, g: true, w: 1, p: p.map(r1) });
+    out.push({ id: `${id}n`, t: "nota", c: color, s: `Talla ${k > 0 ? "+" : "−"}${Math.abs(k)}`, p: [r1(cx - (w * fx) / 2 + 3), r1(cy - (h * fy) / 2 + 8)] });
+  }
+  return out;
+}
