@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -7,6 +8,8 @@ import { dibujoValido, type Dibujo, type Doc, type Molde, type Trazo } from "@/l
 import { alTrazo, areaDe, caja, camino, cerrado, componer, distancia, esCaja, flechas, largo, margen, puntos, simplificar, transformar, type P } from "@/lib/taller/trazos";
 import { guardarMesa } from "../acciones";
 import { useDoc } from "../useDoc";
+
+const Corte = dynamic(() => import("./Corte"), { ssr: false });
 
 type Vista = { x: number; y: number; k: number };
 type Herr = "mover" | "lapiz" | "linea" | "curva" | "pieza" | "rect" | "elipse" | "hilo" | "piquete" | "medir" | "nota" | "borrar" | "mano" | "calibrar" | "recortar";
@@ -83,6 +86,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
   const [sel, setSel] = useState("");
   const [trabajo, setTrabajo] = useState("");
   const [menu, setMenu] = useState(false);
+  const [corte, setCorte] = useState<Molde | null>(null);
   const [calib, setCalib] = useState<number | null>(null);
   const [real, setReal] = useState("");
   const [, pintar] = useState(0);
@@ -259,7 +263,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
     ahora.current = { els, vista, herr, color, guion, grosor, iman, sel, tmp, tam };
     pegar.current = ponerFoto;
     teclas.current = (e) => {
-      if (escrito(e.target)) return;
+      if (escrito(e.target) || corte) return;
       const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
       if (ctrl && k === "z") { e.preventDefault(); paso(e.shiftKey ? 1 : -1); }
       else if (ctrl && k === "y") { e.preventDefault(); paso(1); }
@@ -425,6 +429,12 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
     if (!nube) try { localStorage.setItem(`doble-eme:mesa:${id}`, JSON.stringify(dibujo)); } catch { return setAviso({ error: true, texto: "Este navegador no dejó guardar el dibujo." }); }
     guardar(nuevo, `Guardado «${limpio}».`, (d) => guardarMesa(id, dibujo, d));
   };
+  const abrirCorte = () => {
+    // El plano se arma con el molde y los trazos; las fotos de calco no son piezas
+    const m = componer(nombre.trim() || "Dibujo", base, els.filter((e) => e.t !== "foto"));
+    if (!m) return setAviso({ error: true, texto: "Para el plano de corte hace falta un molde cargado o piezas dibujadas." });
+    setMenu(false); setCorte(m);
+  };
   const exportar = async (formato: "carta" | "plotter" | "png" | "svg") => {
     const titulo = nombre.trim() || "Dibujo", m = componer(titulo, base, els, `Doble Eme · ${titulo}`);
     setMenu(false);
@@ -478,6 +488,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
           <button type="button" className={`${BOTON} border border-tiza/40 hover:bg-tiza/10`} disabled={trabajo === "foto"} onClick={() => archivo.current?.click()}>{trabajo === "foto" ? "Abriendo…" : "Traer foto"}</button>
           <button type="button" className={`${BOTON} border border-tiza/40 hover:bg-tiza/10`} disabled={trabajo === "sello"} onClick={ponerSello}>Sello MM</button>
           <button type="button" className={`${BOTON} border border-tiza/40 hover:bg-tiza/10 lg:col-span-2`} onClick={ponerEtiqueta}>Etiqueta de pieza</button>
+          <button type="button" className={`${BOTON} bg-tiza text-black lg:col-span-2`} onClick={abrirCorte}>Plano de corte</button>
           <input ref={archivo} type="file" accept="image/*" className="hidden" aria-label="Traer una foto" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) ponerFoto(f); }} />
           <span className="mx-1 w-px shrink-0 bg-tiza/20 lg:col-span-2 lg:mx-0 lg:my-1 lg:h-px lg:w-full" />
           <div className="flex shrink-0 items-center gap-1 lg:col-span-2 lg:flex-wrap">
@@ -573,6 +584,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
           )}
         </div>
       </div>
+      {corte && <Corte molde={corte} nombre={nombre.trim() || "Dibujo"} cerrar={() => setCorte(null)} />}
       <p role="status" className={`border-t border-tiza/20 px-4 py-2 text-[15px] ${aviso?.error ? "text-rojo" : ""}`}>
         {estado} <span className="text-humo">· Cuadrícula de {paso10 ? "1 cm y 5 cm" : "5 cm"}. Dos dedos mueven y acercan; un toque con dos dedos deshace.</span>
       </p>

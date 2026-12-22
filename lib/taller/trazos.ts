@@ -98,10 +98,11 @@ export function alTrazo(e: Trazo, m: P): { p: P; n: P } {
 /** Quita puntos de más de un trazo a mano sin cambiarle la forma (Ramer-Douglas-Peucker). */
 export function simplificar(q: P[], eps: number): P[] {
   if (q.length < 3) return q;
-  const a = q[0], b = q[q.length - 1], l = d2(a, b) || 1;
+  const a = q[0], b = q[q.length - 1], l = d2(a, b);
   let peor = 0, k = 0;
   for (let i = 1; i < q.length - 1; i++) {
-    const d = Math.abs((b[0] - a[0]) * (a[1] - q[i][1]) - (a[0] - q[i][0]) * (b[1] - a[1])) / l;
+    // Si el trazo vuelve a donde empezó (un contorno cerrado), se mide contra ese punto
+    const d = l < 0.5 ? d2(q[i], a) : Math.abs((b[0] - a[0]) * (a[1] - q[i][1]) - (a[0] - q[i][0]) * (b[1] - a[1])) / l;
     if (d > peor) { peor = d; k = i; }
   }
   return peor <= eps ? [a, b] : [...simplificar(q.slice(0, k + 1), eps).slice(0, -1), ...simplificar(q.slice(k), eps)];
