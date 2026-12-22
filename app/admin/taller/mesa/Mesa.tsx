@@ -88,7 +88,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
   const [, pintar] = useState(0);
   const lienzo = useRef<SVGSVGElement>(null);
   const archivo = useRef<HTMLInputElement>(null);
-  const hist = useRef({ pila: [els], i: 0 });
+  const hist = useRef({ pila: [els], bases: [inicial?.base ?? null] as (Molde | null)[], i: 0 });
   // Lo último de cada cosa, para los gestos y el teclado (que se conectan una sola vez)
   const ahora = useRef({ els, vista, herr, color, guion, grosor, iman, sel, tmp, tam });
   const teclas = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -117,10 +117,10 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
       if (!inicial && traeBase) b = dibujoValido({ base: JSON.parse(sessionStorage.getItem("taller:base") ?? "null") }).base;
       if (!inicial && idInicial && !nube) {
         const local = localStorage.getItem(`doble-eme:mesa:${idInicial}`);
-        if (local) { const d = dibujoValido(JSON.parse(local)); b = d.base; setEls(d.elementos); setNombre(d.nombre); hist.current = { pila: [d.elementos], i: 0 }; }
+        if (local) { const d = dibujoValido(JSON.parse(local)); b = d.base; setEls(d.elementos); setNombre(d.nombre); hist.current = { pila: [d.elementos], bases: [b], i: 0 }; }
       }
     } catch {}
-    if (b) { setBase(b); if (!inicial) setNombre((n) => (n === "Dibujo nuevo" ? b!.nombre : n)); }
+    if (b) { setBase(b); hist.current.bases = [b]; if (!inicial) setNombre((n) => (n === "Dibujo nuevo" ? b!.nombre : n)); }
     encajar(b, t);
     const rueda = (e: WheelEvent) => {
       e.preventDefault();
@@ -142,11 +142,14 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
   // Los gestos leen lo último sin esperar a que React pinte: el estado y su copia cambian juntos
   const tmpYa = (t: Trazo | null) => { ahora.current.tmp = t; setTmp(t); };
   const elsYa = (e: Trazo[]) => { ahora.current.els = e; setEls(e); };
-  const fijar = (nuevos: Trazo[]) => {
-    const h = hist.current;
-    h.pila = [...h.pila.slice(Math.max(0, h.i - 80), h.i + 1), nuevos];
+  // El molde cargado viaja en el historial: quitarlo también se puede deshacer
+  const fijar = (nuevos: Trazo[], molde: Molde | null = hist.current.bases[hist.current.i]) => {
+    const h = hist.current, desde = Math.max(0, h.i - 80);
+    h.pila = [...h.pila.slice(desde, h.i + 1), nuevos];
+    h.bases = [...h.bases.slice(desde, h.i + 1), molde];
     h.i = h.pila.length - 1;
     elsYa(nuevos);
+    setBase(molde);
     pintar((n) => n + 1);
   };
   const armando = herr === "pieza" && tmp?.t === "pieza";
@@ -156,7 +159,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
     if (d < 0 && a.herr === "pieza" && a.tmp?.t === "pieza") return tmpYa(a.tmp.p.length > 2 ? { ...a.tmp, p: a.tmp.p.slice(0, -2) } : null);
     const i = h.i + d;
     if (i < 0 || i >= h.pila.length) return;
-    h.i = i; elsYa(h.pila[i]); setSel(""); tmpYa(null); setCalib(null); pintar((n) => n + 1);
+    h.i = i; elsYa(h.pila[i]); setBase(h.bases[i]); setAviso(null); setSel(""); tmpYa(null); setCalib(null); pintar((n) => n + 1);
   };
   const elegir = (h: Herr) => { setHerr(h); tmpYa(null); setCalib(null); setAviso(null); setMenu(false); };
   const cambiar = (parche: Partial<Trazo>, firme = true) => {
@@ -165,6 +168,8 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
   };
   const asentar = () => { if (ahora.current.els !== hist.current.pila[hist.current.i]) fijar(ahora.current.els); };
   const quitar = () => { const a = ahora.current; if (a.sel) { fijar(a.els.filter((x) => x.id !== a.sel)); setSel(""); } };
+  const quitarMolde = () => { fijar(ahora.current.els, null); setAviso({ error: false, texto: "Molde quitado. Con Deshacer vuelve." }); };
+  const limpiar = () => { fijar([], null); setSel(""); tmpYa(null); setCalib(null); setAviso({ error: false, texto: "Mesa limpia. Con Deshacer vuelve todo." }); };
   const duplicar = () => { const a = ahora.current, x = a.els.find((y) => y.id === a.sel); if (x) { const n = transformar(x, "copiar"); fijar([...a.els, n]); setSel(n.id); } };
   const cerrarPieza = () => {
     const t = ahora.current.tmp;
@@ -436,6 +441,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
     setTrabajo("");
   };
 
+  const vacia = !base && els.length === 0 && !tmp;
   const elegido = els.find((x) => x.id === sel), medido = tmp ?? (elegido && elegido.t !== "nota" && elegido.t !== "foto" ? elegido : null);
   const paso10 = vista.k > 0.5, r = 9 / vista.k, h = hist.current, lineal = elegido && !esCaja(elegido) && elegido.t !== "nota";
   const medida = medido && (cerrado(medido) && !armando ? `Contorno: ${cm(largo(medido))} · Área: ${(areaDe(medido) / 100).toFixed(0)} cm²` : `Largo: ${cm(largo(armando ? { ...medido, t: "linea" } : medido))}`);
@@ -491,10 +497,16 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
           <button type="button" aria-pressed={iman} title="Pega los puntos a los extremos y a la cuadrícula" className={`${BOTON} ${iman ? "bg-tiza/20" : "hover:bg-tiza/10"}`} onClick={() => setIman(!iman)}>Imán</button>
           <button type="button" className={`${BOTON} hover:bg-tiza/10`} onClick={verTodo}>Ver todo</button>
           {base && <button type="button" aria-pressed={tenue} className={`${BOTON} ${tenue ? "bg-tiza/20" : "hover:bg-tiza/10"}`} onClick={() => setTenue(!tenue)}>Molde tenue</button>}
+          {base && <button type="button" className={`${BOTON} text-rojo hover:bg-tiza/10`} onClick={quitarMolde}>Quitar molde</button>}
+          {(base || els.length > 0) && <button type="button" className={`${BOTON} text-rojo hover:bg-tiza/10`} onClick={limpiar}>Limpiar mesa</button>}
         </div>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <svg ref={lienzo} className="min-h-0 w-full flex-1 touch-none select-none bg-white" style={{ cursor: herr === "mano" ? "grab" : herr === "mover" ? "default" : "crosshair" }} onPointerDown={abajo} onPointerMove={mueve} onPointerUp={arriba} onPointerCancel={arriba}
+          <div className="relative flex min-h-0 flex-1 flex-col bg-white">
+          {/* Su logo de fondo: grande con la mesa vacía, pequeño en la esquina al trabajar. No sale en lo exportado */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/marca/mark-negro.svg" alt="" aria-hidden className={`pointer-events-none absolute z-10 select-none transition-all duration-500 ${vacia ? "left-1/2 top-1/2 w-[min(58%,560px)] -translate-x-1/2 -translate-y-1/2 opacity-[0.07]" : "bottom-3 right-3 w-20 opacity-[0.12]"}`} />
+          <svg ref={lienzo} className="min-h-0 w-full flex-1 touch-none select-none" style={{ cursor: herr === "mano" ? "grab" : herr === "mover" ? "default" : "crosshair" }} onPointerDown={abajo} onPointerMove={mueve} onPointerUp={arriba} onPointerCancel={arriba}
             onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/")); if (f) ponerFoto(f); }} role="img" aria-label="Mesa de dibujo a tamaño real">
             <defs>
               <pattern id="cuadro" width={10} height={10} patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#e4e4e8" strokeWidth={1} vectorEffect="non-scaling-stroke" /></pattern>
@@ -512,6 +524,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
                 asas(elegido).map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={r} fill="#fff" stroke="#ee1c25" strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
             </g>
           </svg>
+          </div>
 
           {(elegido || armando || calib || herr === "calibrar" || herr === "recortar") && (
             <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-t border-tiza/20 bg-tiza/5 p-2" aria-label="Opciones de lo elegido">
