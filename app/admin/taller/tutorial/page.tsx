@@ -154,7 +154,7 @@ export default async function PaginaTutorial() {
       <p className="mt-4 max-w-2xl text-lg leading-relaxed text-tiza/85">Eme, esto es todo lo que hace tu taller, en el orden en que lo vas a usar: de las medidas al molde, del molde a la tela y de la tela al precio.</p>
 
       <nav aria-label="Contenido" className="mt-8 border-y border-tiza/20 py-5">
-        <ol className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
+        <ol className="gap-x-8 sm:columns-2">
           {PASOS.map((p, i) => (
             <li key={p.id}><a href={`#${p.id}`} className="enlace inline-flex min-h-11 items-center text-[16px]"><span className="mr-3 w-6 text-right font-semibold text-rojo">{i + 1}</span>{p.titulo}</a></li>
           ))}
