@@ -600,7 +600,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
           <Image src="/marca/mark-blanco.svg" alt="" width={44} height={30} unoptimized /><span className="hidden sm:inline">Taller</span>
         </Link>
         <label htmlFor="d-nombre" className="sr-only">Nombre del dibujo</label>
-        <input id="d-nombre" className="campo min-w-0 flex-1 basis-40" value={nombre} maxLength={40} onChange={(e) => { setNombre(e.target.value); setCambios((n) => n + 1); }} />
+        <input id="d-nombre" className="campo min-w-0 flex-1 basis-40" value={nombre} maxLength={40} onFocus={(e) => { if (e.target.value === "Dibujo nuevo") e.target.select(); }} onChange={(e) => { setNombre(e.target.value); setCambios((n) => n + 1); }} />
         <button type="button" className={CHICO} disabled={h.i === 0 && !armando} onClick={() => paso(-1)} title="Ctrl + Z">Deshacer</button>
         <button type="button" className={CHICO} disabled={h.i >= h.pila.length - 1} onClick={() => paso(1)} title="Ctrl + Mayús + Z">Rehacer</button>
         <button type="button" className={`${BOTON} ${sucio ? "bg-tiza text-black" : "border border-tiza/40"}`} disabled={ocupado} onClick={guardarDibujo}>{ocupado ? "Guardando…" : sucio ? "Guardar" : "Guardado"}</button>
@@ -802,7 +802,8 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube }
               <div className="contents"><dt className="font-semibold">Sello MM</dt><dd className="text-tiza/85">Pone tu logo sobre el molde.</dd></div>
               <div className="contents"><dt className="font-semibold">Mi biblioteca</dt><dd className="text-tiza/85">Tus piezas de siempre (cuellos, bolsillos, puños), listas para poner en cualquier dibujo.</dd></div>
             </dl>
-            <p className="mt-7 text-[15px] text-humo">Si cierras sin guardar, la mesa te ofrece recuperar el trabajo la próxima vez que entres desde este mismo dispositivo.</p>
+            <p className="mt-7"><Link href="/admin/taller/tutorial" target="_blank" className="enlace inline-flex min-h-11 items-center text-[16px] font-semibold">Abrir el tutorial completo, paso a paso</Link></p>
+            <p className="mt-3 text-[15px] text-humo">Si cierras sin guardar, la mesa te ofrece recuperar el trabajo la próxima vez que entres desde este mismo dispositivo.</p>
           </div>
         </div>
       )}
