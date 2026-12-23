@@ -3,7 +3,7 @@
 import type { FichaDatos, Molde, Trazo } from "../datos";
 import { alTrazo, aMedida, bordeEn, caja, cerrado, desdoblar, escalar, largo, puntos, type P } from "../trazos";
 import {
-  bajaCintura, BAJA, casi, comoEspalda, conPinzas, conVuelo, curvada, dims, enCintura, enCostado, entero, flecha, grupoDe, libre, lista, mayor, MEDIO, NEGRO, nuevos, origen, pieza, piezas, pinzas, pretina, ROJO, ruedo, simetrica,
+  bajaCintura, BAJA, casi, comoEspalda, conPinzas, conVuelo, curvada, dims, dondeTocar, enCintura, enCostado, entero, flecha, grupoDe, libre, lista, mayor, MEDIO, NEGRO, nuevos, origen, pieza, piezas, pinzas, pretina, ROJO, ruedo, simetrica,
 } from "./falda";
 import type { Foto } from "./mira";
 import type { Gesto, Leccion, Paso, Pista } from "./tipos";
@@ -25,7 +25,9 @@ const esLaMisma = (f: Foto, e: Trazo) => { const s = f.els.find((x) => x.id === 
 /** Primero elegir el elemento. */
 function elige(f: Foto, e?: Trazo): Pista | null {
   if (!e || esLaMisma(f, e)) return null;
-  return f.herr !== "mover" ? { senala: "h-mover", di: "Primero elígela: toca Mover." } : { gesto: { t: "toca", p: libre(e, f.els, f.vista.k) }, di: e.t === "nota" ? "Toca la etiqueta para elegirla." : e.t === "foto" ? "Toca la foto para elegirla." : "Toca la pieza para elegirla." };
+  const d = dondeTocar(e, f.els, f.vista.k);
+  if (!d.ok) return { senala: "g-repetir", di: "Quedó tapada por otra cosa. Repite este paso para empezar limpio." };
+  return f.herr !== "mover" ? { senala: "h-mover", di: "Primero elígela: toca Mover." } : { gesto: { t: "toca", p: d.p }, di: e.t === "nota" ? "Toca la etiqueta para elegirla." : e.t === "foto" ? "Toca la foto para elegirla." : "Toca la pieza para elegirla." };
 }
 /** Una opción de las que salen abajo al elegir algo. */
 const opcion = (f: Foto, e: Trazo | undefined, clave: string, mas: Pista = {}): Pista => (MODOS.includes(f.herr) ? { senala: "cancelar" } : elige(f, e) ?? { senala: clave, ...mas });
@@ -44,6 +46,7 @@ function ajeno(p: Paso, f: Foto, a: Foto): string {
   const antes = a.els.filter(cerrado);
   if (!p.quita && antes.some((e) => !f.els.some((x) => x.id === e.id))) return "Se fue una pieza.";
   if (!p.quita && a.els.some((e) => e.t === "foto" && !f.els.some((x) => x.id === e.id))) return "Se fue la foto.";
+  if (a.els.some((e) => e.t === "foto") && nuevos(f.els, a.els).some((e) => e.t === "foto")) return "Hay otra foto encima.";
   if (!p.escala && a.els.some((e) => { const x = e.t === "foto" ? f.els.find((y) => y.id === e.id) : undefined; return x && (Math.abs(x.p[2] - e.p[2]) > 1 || Math.abs(x.p[3] - e.p[3]) > 1); })) return "La foto cambió de tamaño.";
   if (!p.nace && nuevos(f.els, a.els).some(cerrado)) return "Sobra una pieza.";
   return !p.moldea && antes.some((e) => { const x = f.els.find((y) => y.id === e.id); return x && !mismaForma(x, e); }) ? "Cambió la forma de una pieza." : "";

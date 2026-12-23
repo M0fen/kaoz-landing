@@ -18,7 +18,8 @@ function seVe(b: DOMRect, por: Element[]): number {
   return (Math.max(0, x1 - x0) * Math.max(0, y1 - y0)) / (b.width * b.height);
 }
 
-const escribiendo = (menos: Element) => { const e = document.activeElement; return Boolean(e) && e !== menos && e!.matches("input, textarea, select"); };
+let tecleo = -1e9;
+if (typeof window !== "undefined") window.addEventListener("input", () => { tecleo = performance.now(); }, true);
 
 /**
  * Dónde está en pantalla un control de la mesa (por su data-guia), siguiéndolo si se mueve.
@@ -35,8 +36,8 @@ export function useCaja(clave: string | undefined, traer: "" | "siempre" | "cent
       if (el && b && b.width > 0) {
         const t = [b.left, b.top, b.width, b.height].map((n) => Math.round(n)).join(), parte = traer ? seVe(b, por) : 1, fuera = parte < 0.45, firma = `${t}${fuera}`;
         if (firma !== antes) { antes = firma; movio = ya; enVano = ""; setV({ clave, caja: { x: b.left, y: b.top, w: b.width, h: b.height, fuera } }); }
-        // Si ya se intentó desde ahí y no se movió, no hay cómo mostrarlo: no se insiste. Tampoco mientras escribe en otra casilla
-        if (traer && t !== enVano && (!traido || (parte < 0.9 && ya - movio > 1800 && !escribiendo(el)))) { traido = true; enVano = t; movio = ya; el.scrollIntoView({ block: traer === "centro" ? "center" : "nearest", inline: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+        // Si ya se intentó desde ahí y no se movió, no hay cómo mostrarlo: no se insiste. Tampoco mientras está escribiendo
+        if (traer && t !== enVano && (!traido || (parte < 0.9 && ya - movio > 1800 && ya - tecleo > 3000))) { traido = true; enVano = t; movio = ya; el.scrollIntoView({ block: traer === "centro" ? "center" : "nearest", inline: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
       } else if (antes) { antes = ""; setV(null); }
       id = requestAnimationFrame(ver);
     };

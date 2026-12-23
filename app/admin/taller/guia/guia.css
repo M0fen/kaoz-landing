@@ -139,6 +139,8 @@
   color: var(--color-tiza);
   border-top: 2px solid var(--color-rojo);
 }
+/* Cerrar siempre queda a la mano, aunque baje por la lista */
+.ayuda-cab { position: sticky; z-index: 1; top: -20px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: -20px -18px 0; padding: 20px 18px 12px; background: #000; }
 .ayuda-aparte { visibility: hidden; }
 @media (min-width: 640px) {
   .ayuda { top: 65px; left: auto; width: 400px; height: auto; border-top: 0; border-left: 2px solid var(--color-rojo); }

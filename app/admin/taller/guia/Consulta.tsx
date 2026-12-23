@@ -29,7 +29,7 @@ export default function Consulta({ herr, practica, cerrar }: { herr: string; pra
   return (
     <>
       <aside aria-label="Ayuda" className={`ayuda corre-y ${practica ? "ayuda-baja" : ""} ${foco ? "ayuda-aparte" : ""}`}>
-        <div className="flex items-start justify-between gap-3">
+        <div className="ayuda-cab">
           <h2 className="gotica text-5xl">¿Qué quieres hacer?</h2>
           <button type="button" data-guia="ayuda-cerrar" className="inline-flex min-h-11 shrink-0 cursor-pointer items-center border border-tiza/40 px-4 text-[15px] font-semibold" onClick={cerrar}>Cerrar</button>
         </div>

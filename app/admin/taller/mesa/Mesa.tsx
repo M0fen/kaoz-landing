@@ -313,11 +313,12 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
     const r = lienzo.current!.getBoundingClientRect(), v = ahora.current.vista;
     return [(e.clientX - r.left - v.x) / v.k, (e.clientY - r.top - v.y) / v.k];
   };
-  const cerca = (m: P, radioPx: number, solo?: (e: Trazo) => boolean) => {
+  const cerca = (m: P, radioPx: number, solo?: (e: Trazo) => boolean): Trazo | null => {
+    const van = ahora.current.els.filter((e) => !solo || solo(e));
     let mejor: Trazo | null = null, min = radioPx / ahora.current.vista.k;
-    // Las fotos van al fondo: solo se agarran si no hay un trazo encima
-    for (const e of ahora.current.els) { if (solo && !solo(e)) continue; const d = distancia(e, m) + (e.t === "foto" ? min * 0.999 : 0); if (d <= min) { min = d; mejor = e; } }
-    return mejor;
+    for (const e of van) { if (e.t === "foto") continue; const d = distancia(e, m); if (d <= min) { min = d; mejor = e; } }
+    // Las fotos van al fondo, aunque hayan llegado después: solo se agarran si no hay un trazo encima
+    return mejor ?? van.filter((e) => e.t === "foto" && !distancia(e, m)).at(-1) ?? null;
   };
   /** Con el imán, el punto se pega a los extremos de lo dibujado o a la cuadrícula de medio centímetro. */
   const pegado = (m: P, menos = ""): P => {

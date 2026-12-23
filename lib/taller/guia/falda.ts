@@ -84,20 +84,31 @@ export function simetrica(e: Trazo, tol = 3): boolean {
   const c = caja({ ...e, m: 0 }), cx = (c[0] + c[2]) / 2;
   return puntos(e).every((p) => distancia({ ...e, m: 0 }, [2 * cx - p[0], p[1]]) <= tol);
 }
-/** Dónde tocar un elemento (con k píxeles por milímetro) para agarrarlo entero: sin nada encima y lejos de sus propias puntas, que lo estiran. */
-export function libre(e: Trazo, els: Trazo[], k: number): P {
-  const c = caja({ ...e, m: 0 }), centro: P = [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], pz = cerrado(e), fondo = e.t === "foto" || e.t === "nota", q = puntos(e), cand: P[] = [];
-  if (pz || fondo) for (let i = 1; i < 14; i++) for (let j = 1; j < 14; j++) { const p: P = [c[0] + ((c[2] - c[0]) * i) / 14, c[1] + ((c[3] - c[1]) * j) / 14]; if (!pz || dentro(q, p)) cand.push(p); }
-  else for (let i = 1; i < q.length; i++) for (const t of [0.25, 0.5, 0.75]) cand.push([q[i - 1][0] + (q[i][0] - q[i - 1][0]) * t, q[i - 1][1] + (q[i][1] - q[i - 1][1]) * t]);
-  // Una pieza más pequeña gana el toque; sobre una foto lo gana cualquier pieza
-  const otros = els.filter((x) => x.t !== "foto" && (x.id !== e.id || pz)), tapan = pz || e.t === "foto" ? els.filter((x) => x.id !== e.id && cerrado(x) && !x.fijo && (!pz || areaDe(x) < areaDe(e))).map(puntos) : [], asas = asasDe(e, 30 / k);
-  // En una pieza, lo más adentro posible; en lo demás basta con que quepa el dedo, y se prefiere el medio
-  const medio = fondo ? centro : q.length > 2 ? q[Math.floor(q.length / 2)] : cand[1] ?? q[0], tope = pz ? Infinity : fondo ? Math.min(60 / k, Math.min(c[2] - c[0], c[3] - c[1]) * 0.2) : 40 / k;
-  let mejor = pz ? centro : medio, max = -Infinity;
-  for (const p of pz ? cand : [medio, ...cand]) {
-    if (tapan.some((t) => dentro(t, p))) continue;
-    const v = Math.min(tope, ...otros.map((x) => distancia(x, p)), ...asas.map((a) => Math.hypot(a.p[0] - p[0], a.p[1] - p[1]))) - (pz ? 0 : Math.hypot(p[0] - medio[0], p[1] - medio[1]) * 0.001);
-    if (v > max) { max = v; mejor = p; }
+/**
+ * Dónde tocar un elemento (con k píxeles por milímetro) para que se elija y se agarre entero, con lo que haya en la mesa.
+ * Sigue las reglas de la mesa: gana la línea que quede a menos de 18 píxeles; si no hay, la pieza más pequeña que tenga el punto adentro
+ * (entre iguales, la más vieja). Las fotos van al fondo. Cerca de una punta, en vez de moverse, se estira.
+ * Si ok es falso, lo de encima la tapa del todo y no hay dónde tocarla.
+ */
+export function dondeTocar(e: Trazo, els: Trazo[], k: number): { p: P; ok: boolean } {
+  const c = caja({ ...e, m: 0 }), centro: P = [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], pz = cerrado(e), foto = e.t === "foto", q = puntos(e), lugar = els.findIndex((x) => x.id === e.id), area = pz ? areaDe(e) : 0;
+  const rejilla: P[] = [], linea: P[] = [];
+  if (pz || foto || e.t === "nota") for (let i = 1; i < 14; i++) for (let j = 1; j < 14; j++) { const p: P = [c[0] + ((c[2] - c[0]) * i) / 14, c[1] + ((c[3] - c[1]) * j) / 14]; if (!pz || dentro(q, p)) rejilla.push(p); }
+  if (!foto && e.t !== "nota") for (let i = pz ? 0 : 1; i < q.length; i++) for (const t of [0.25, 0.5, 0.75]) { const a = q[(i || q.length) - 1], b = q[i]; linea.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  const otros = els.filter((x) => x.id !== e.id && x.t !== "foto"), asas = asasDe(e, 30 / k), radio = 18 / k, holgado = 40 / k;
+  const tapan = els.filter((x, i) => x.id !== e.id && (cerrado(x) ? !x.fijo && (foto || (pz && (areaDe(x) < area || (areaDe(x) === area && i < lugar)))) : foto && x.t === "foto" && i > lugar)).map(puntos);
+  const medio = foto || e.t === "nota" ? centro : q.length > 2 ? q[Math.floor(q.length / 2)] : linea[1] ?? q[0];
+  let mejor = pz ? centro : medio, max = -Infinity, ok = false;
+  const prueba = (p: P, valor: number, sirve = true) => { if (Number(sirve) * 1e6 + valor > max) { max = Number(sirve) * 1e6 + valor; mejor = p; ok = sirve; } };
+  for (const p of pz ? [...rejilla, ...linea] : [medio, ...rejilla, ...linea]) {
+    const rival = Math.min(Infinity, ...otros.map((x) => distancia(x, p))), punta = Math.min(Infinity, ...asas.map((a) => Math.hypot(a.p[0] - p[0], a.p[1] - p[1])));
+    if (pz) {
+      const suyo = distancia({ ...e, m: 0 }, p), hondo = Math.min(suyo, rival);
+      // Bien adentro, donde no llega ninguna línea; si no cabe, sobre su propio borde
+      if (hondo > radio) { if (!tapan.some((t) => dentro(t, p))) prueba(p, 1000 + hondo); }
+      else if (suyo < rival) prueba(p, Math.min(rival, holgado) - suyo + Math.min(0, punta - 24 / k));
+    } else if (!tapan.some((t) => dentro(t, p))) prueba(p, Math.min(holgado, rival, punta) - Math.hypot(p[0] - medio[0], p[1] - medio[1]) * 0.001, rival > (foto ? radio : 0.01));
   }
-  return mejor;
+  return { p: mejor, ok };
 }
+export const libre = (e: Trazo, els: Trazo[], k: number): P => dondeTocar(e, els, k).p;
