@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { mira } from "@/lib/taller/guia/mira";
 import { acomodar, choques, detectar, enTela, marcador, pintar, type Fuente, type Giro, type Opciones, type PiezaCorte, type Plan, type Puesto } from "@/lib/taller/corte";
 
 const BOTON = "inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center px-4 text-[15px] font-semibold disabled:opacity-50";
@@ -11,7 +12,7 @@ const GUARDA = "doble-eme:corte";
 
 export type MemoriaCorte = { n: number; cant: Record<number, number>; doblez: Record<number, boolean>; acostada: Record<number, boolean> };
 
-export default function Corte({ fuentes, nombre, cerrar, memoria, recordar }: { fuentes: Fuente[]; nombre: string; cerrar: () => void; memoria: MemoriaCorte | null; recordar: (m: MemoriaCorte) => void }) {
+export default function Corte({ fuentes, nombre, cerrar, practica = false, memoria, recordar }: { fuentes: Fuente[]; nombre: string; cerrar: () => void; practica?: boolean; memoria: MemoriaCorte | null; recordar: (m: MemoriaCorte) => void }) {
   const [piezas, setPiezas] = useState<PiezaCorte[] | null>(null);
   const [error, setError] = useState("");
   const [cant, setCant] = useState<Record<number, number>>({});
@@ -32,7 +33,7 @@ export default function Corte({ fuentes, nombre, cerrar, memoria, recordar }: { 
   useEffect(() => {
     let vivo = true;
     try {
-      const g = JSON.parse(localStorage.getItem(GUARDA) ?? "null");
+      const g = practica ? null : JSON.parse(localStorage.getItem(GUARDA) ?? "null");
       // Lo que ella usó la última vez
       if (g?.o?.ancho > 0) { setO((x) => ({ ...x, ...g.o, doblada: false })); setAnchoTxt(String(g.o.ancho / 10)); setPrecio(String(g.precio ?? "")); }
     } catch {}
@@ -60,7 +61,7 @@ export default function Corte({ fuentes, nombre, cerrar, memoria, recordar }: { 
     if (piezas) recordar({ n: piezas.length, cant, doblez, acostada });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [piezas, cant, doblez, acostada]);
-  useEffect(() => { try { localStorage.setItem(GUARDA, JSON.stringify({ o, precio })); } catch {} }, [o, precio]);
+  useEffect(() => { if (!practica) try { localStorage.setItem(GUARDA, JSON.stringify({ o, precio })); } catch {} }, [o, precio, practica]);
 
   const cambia = (f: () => void) => { f(); setMano(null); setSel(-1); };
   const total = piezas?.reduce((s, p) => s + (cant[p.id] ?? 0), 0) ?? 0;
@@ -68,6 +69,13 @@ export default function Corte({ fuentes, nombre, cerrar, memoria, recordar }: { 
   const compra = plan && plan.largo > 0 ? Math.ceil((plan.largo * 1.05) / 100) * 100 : 0;
   const usado = plan && plan.largo > 0 ? Math.min(100, Math.round((plan.area / (plan.largo * plan.util)) * 100)) : 0;
   const valor = Number(precio.replace(/[^\d]/g, "")) || 0;
+  // Para la guía: qué tela, qué piezas y dónde queda en pantalla la última pieza del plano
+  useEffect(() => {
+    if (!piezas || !plan) return mira.poner({ corte: { ancho: 0, precio: 0, compra: 0, largo: 0, n: 0, cant: [], mano: false, agarre: null } });
+    const q = plan.puestos[plan.puestos.length - 1];
+    mira.poner({ corte: { ancho: o.ancho, precio: valor, compra, largo: plan.largo, n: piezas.length, cant: piezas.map((p) => cant[p.id] ?? 0), mano: Boolean(mano), agarre: q ? [1 + (q.v + q.h / 2) * k, 1 + (plan.util - q.u - q.w / 2) * k] : null } });
+  }, [piezas, plan, o.ancho, valor, compra, cant, mano, k]);
+  useEffect(() => () => mira.poner({ corte: null }), []);
   const ponAncho = (t: string) => { setAnchoTxt(t); const v = Number(t.replace(",", ".")) * 10; if (v >= 300 && v <= 3200) cambia(() => setO((x) => ({ ...x, ancho: v }))); };
   const alDoblez = (id: number, si: boolean) => cambia(() => { setDoblez({ ...doblez, [id]: si }); if (si && !o.doblada) setO({ ...o, doblada: true }); });
 
@@ -130,20 +138,20 @@ export default function Corte({ fuentes, nombre, cerrar, memoria, recordar }: { 
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Plano de corte" className="fixed inset-0 z-40 flex flex-col bg-noche text-tiza">
+    <div role="dialog" aria-modal="true" aria-label="Plano de corte" className="fixed inset-x-0 bottom-0 top-[var(--guia,0px)] z-40 flex flex-col bg-noche text-tiza">
       <header className="flex flex-wrap items-center gap-2 border-b border-tiza/20 px-4 py-2">
         <h2 className="gotica mr-auto text-4xl">Plano de corte</h2>
         <button type="button" className={`${BOTON} bg-rojo text-black`} disabled={Boolean(bajando) || !compra} onClick={pdf}>{bajando === "pdf" ? "Armando…" : "PDF del plano"}</button>
         <button type="button" className={CHICO} disabled={Boolean(bajando) || !compra} onClick={real}>{bajando === "real" ? "Armando…" : "Tamaño real (plotter)"}</button>
-        <button type="button" className={CHICO} onClick={cerrar}>Volver a la mesa</button>
+        <button type="button" data-guia="c-cerrar" className={CHICO} onClick={cerrar}>Volver a la mesa</button>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="shrink-0 space-y-4 overflow-y-auto border-b border-tiza/20 p-4 max-lg:max-h-[40vh] lg:w-80 lg:border-b-0 lg:border-r">
+      <div className="corre-y flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto lg:flex-row">
+        <div className="corre-y shrink-0 space-y-4 border-b border-tiza/20 p-4 lg:w-80 lg:overflow-y-auto lg:border-b-0 lg:border-r">
           <div>
             <label htmlFor="c-ancho" className="block text-[15px] font-semibold">Ancho de la tela (cm)</label>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <input id="c-ancho" className="campo w-24" inputMode="decimal" value={anchoTxt} onChange={(e) => ponAncho(e.target.value)} />
-              {[90, 110, 140, 150, 160].map((v) => <button key={v} type="button" aria-pressed={o.ancho === v * 10} className={`min-h-11 cursor-pointer px-2 text-[15px] font-semibold ${o.ancho === v * 10 ? "bg-tiza text-black" : "border border-tiza/30"}`} onClick={() => ponAncho(String(v))}>{v}</button>)}
+              <input id="c-ancho" data-guia="c-ancho" className="campo w-24" inputMode="decimal" value={anchoTxt} onChange={(e) => ponAncho(e.target.value)} />
+              {[90, 110, 140, 150, 160].map((v) => <button key={v} type="button" data-guia={`c-${v}`} aria-pressed={o.ancho === v * 10} className={`min-h-11 cursor-pointer px-2 text-[15px] font-semibold ${o.ancho === v * 10 ? "bg-tiza text-black" : "border border-tiza/30"}`} onClick={() => ponAncho(String(v))}>{v}</button>)}
             </div>
           </div>
           <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]"><input type="checkbox" className="h-5 w-5 accent-rojo" checked={o.doblada} onChange={(e) => cambia(() => setO({ ...o, doblada: e.target.checked }))} />Tela doblada a la mitad: las piezas salen de a dos</label>
@@ -154,7 +162,7 @@ export default function Corte({ fuentes, nombre, cerrar, memoria, recordar }: { 
           </label>
           <div>
             <label htmlFor="c-precio" className="block text-[15px] font-semibold">Precio del metro (COP)</label>
-            <input id="c-precio" className="campo mt-1 w-40" inputMode="numeric" placeholder="Opcional" value={precio} onChange={(e) => setPrecio(e.target.value)} />
+            <input id="c-precio" data-guia="c-precio" enterKeyHint="done" className="campo mt-1 w-40" inputMode="numeric" placeholder="Opcional" value={precio} onChange={(e) => setPrecio(e.target.value)} />
           </div>
           <div>
             <h3 className="text-[15px] font-semibold">Piezas: cuántas necesitas de cada una</h3>
@@ -168,9 +176,9 @@ export default function Corte({ fuentes, nombre, cerrar, memoria, recordar }: { 
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={p.mini} alt="" className="h-14 w-14 shrink-0 bg-white object-contain" />
                     <span className="min-w-0 flex-1 text-[14px] text-humo">{Math.round(p.ancho / 10)} × {Math.round(p.alto / 10)} cm</span>
-                    <button type="button" aria-label={`Una menos de la pieza ${p.id}`} className="h-11 w-11 cursor-pointer border border-tiza/30 text-xl font-semibold" onClick={() => cambia(() => setCant({ ...cant, [p.id]: Math.max(0, (cant[p.id] ?? 0) - 1) }))}>−</button>
+                    <button type="button" data-guia={`c-menos-${p.id}`} aria-label={`Una menos de la pieza ${p.id}`} className="h-11 w-11 cursor-pointer border border-tiza/30 text-xl font-semibold" onClick={() => cambia(() => setCant({ ...cant, [p.id]: Math.max(0, (cant[p.id] ?? 0) - 1) }))}>−</button>
                     <span className="w-5 text-center text-[17px] font-semibold" aria-live="polite">{cant[p.id] ?? 0}</span>
-                    <button type="button" aria-label={`Una más de la pieza ${p.id}`} className="h-11 w-11 cursor-pointer border border-tiza/30 text-xl font-semibold" onClick={() => cambia(() => setCant({ ...cant, [p.id]: Math.min(12, (cant[p.id] ?? 0) + 1) }))}>+</button>
+                    <button type="button" data-guia={`c-mas-${p.id}`} aria-label={`Una más de la pieza ${p.id}`} className="h-11 w-11 cursor-pointer border border-tiza/30 text-xl font-semibold" onClick={() => cambia(() => setCant({ ...cant, [p.id]: Math.min(12, (cant[p.id] ?? 0) + 1) }))}>+</button>
                   </div>
                   <label className="ml-10 mt-1 flex min-h-9 cursor-pointer items-center gap-2 text-[14px] text-humo"><input type="checkbox" className="h-4 w-4 accent-rojo" checked={Boolean(doblez[p.id])} onChange={(e) => alDoblez(p.id, e.target.checked)} />Es media pieza: va al doblez</label>
                   <label className="ml-10 flex min-h-9 cursor-pointer items-center gap-2 text-[14px] text-humo"><input type="checkbox" className="h-4 w-4 accent-rojo" checked={Boolean(acostada[p.id])} onChange={(e) => cambia(() => setAcostada({ ...acostada, [p.id]: e.target.checked }))} />Su hilo va atravesado en el molde</label>
@@ -179,11 +187,11 @@ export default function Corte({ fuentes, nombre, cerrar, memoria, recordar }: { 
             </ul>
           </div>
         </div>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col lg:min-h-0">
           <div role="status" className="border-b border-tiza/20 px-4 py-3">
             {compra ? (
               <>
-                <p className="text-3xl font-semibold">Compra {m2(compra)} m{valor ? <span className="text-humo"> · {pesos((compra / 1000) * valor)} COP</span> : null}</p>
+                <p data-guia="c-compra" className="w-fit text-3xl font-semibold">Compra {m2(compra)} m{valor ? <span className="text-humo"> · {pesos((compra / 1000) * valor)} COP</span> : null}</p>
                 <p className="mt-1 text-[15px] text-humo">Las {total} piezas ocupan {m2(plan!.largo)} m de largo{o.doblada ? " de tela doblada" : ""}; la compra lleva 5 % de más. Aprovechas cerca del {usado} % de la tela.</p>
               </>
             ) : <p className="text-[15px] text-humo">{piezas ? "Pon al menos una pieza para ver el consumo." : "Leyendo el molde…"}</p>}
@@ -199,10 +207,10 @@ export default function Corte({ fuentes, nombre, cerrar, memoria, recordar }: { 
                 <button type="button" className={CHICO} onClick={() => girar(true)}>Voltear</button>
               </>
             ) : <span className="text-[15px] text-humo">Toca una pieza para moverla, girarla o voltearla a tu gusto.</span>}
-            {mano && <button type="button" className={`${CHICO} ml-auto`} onClick={() => { setMano(null); setSel(-1); }}>Volver al acomodo automático</button>}
+            {mano && <button type="button" data-guia="c-auto" className={`${CHICO} ml-auto`} onClick={() => { setMano(null); setSel(-1); }}>Volver al acomodo automático</button>}
           </div>
-          <div ref={caja} className="min-h-0 flex-1 overflow-auto bg-white p-3">
-            <canvas ref={lienzo} className="max-w-none touch-none" style={{ cursor: sel >= 0 ? "grab" : "pointer" }} onPointerDown={abajo} onPointerMove={mueve} onPointerUp={() => (arrastre.current = null)} onPointerCancel={() => (arrastre.current = null)} aria-label="Plano con las piezas acomodadas en la tela" />
+          <div ref={caja} className="min-h-0 flex-1 overflow-auto overscroll-contain bg-white p-3 max-lg:min-h-[22rem] max-lg:basis-[22rem]">
+            <canvas ref={lienzo} data-guia="c-plano" className="max-w-none touch-none" style={{ cursor: sel >= 0 ? "grab" : "pointer" }} onPointerDown={abajo} onPointerMove={mueve} onPointerUp={() => (arrastre.current = null)} onPointerCancel={() => (arrastre.current = null)} aria-label="Plano con las piezas acomodadas en la tela" />
           </div>
           <p className="border-t border-tiza/20 px-4 py-2 text-[14px] text-humo">La tela está acostada: el largo corre hacia la derecha{o.doblada ? " y la línea roja de arriba es el doblez" : ""}. El hilo de cada pieza corre a lo largo de la tela.</p>
         </div>

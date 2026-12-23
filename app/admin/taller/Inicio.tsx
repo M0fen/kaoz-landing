@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { DISENOS, GRUPOS, type Doc } from "@/lib/taller/datos";
 import { borrarMesa } from "./acciones";
+import { AlCurso } from "./guia/AlCurso";
 import { useDoc } from "./useDoc";
 
 const fecha = (iso: string) => (iso ? new Date(iso).toLocaleDateString("es-CO", { dateStyle: "medium", timeZone: "America/Bogota" }) : "");
@@ -26,7 +27,7 @@ export function Inicio({ doc: inicial, nube }: { doc: Doc; nube: boolean }) {
       <Image src="/marca/mark-blanco.svg" alt="Doble Eme" width={118} height={80} unoptimized className="mt-6" />
       <h1 className="gotica mt-4 text-6xl md:text-7xl">Taller Doble Eme</h1>
       <p className="mt-4 max-w-2xl text-lg leading-relaxed text-tiza/85">Tu mesa de trabajo, Eme: saca un molde base a la medida, dibuja o calca encima y llévatelo a tamaño real.</p>
-      <Link href="/admin/taller/tutorial" className="boton-claro mt-6">Ver el tutorial</Link>
+      <AlCurso />
 
       <div className="mt-10 grid gap-4 md:grid-cols-3">
         {PUERTAS.map(([href, titulo, texto]) => (

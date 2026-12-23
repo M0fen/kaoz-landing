@@ -62,6 +62,8 @@ export type Molde = { nombre: string; svg: string; ancho: number; alto: number }
 export type Trazo = {
   id: string; t: "trazo" | "linea" | "curva" | "nota" | "pieza" | "elipse" | "foto"; p: number[]; c: string;
   g?: boolean; s?: string; w?: number; m?: number; o?: number; f?: "hilo" | "piquete"; fijo?: boolean;
+  /** Alto de la letra de una nota, en mm (5 si no dice). */
+  z?: number;
   /** Grupo: los elementos con el mismo k son una sola pieza con sus marcas (así llegan los moldes base al volverse editables). */
   k?: string;
 };
@@ -86,7 +88,7 @@ function trazoValido(e: unknown): Trazo {
   const n = (v: unknown, min: number, max: number) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Number(v))) : undefined);
   return {
     id: id(o.id), t, p: lista(o.p).slice(0, 6000).map((v) => Math.round(Number(v) * 10) / 10).filter(Number.isFinite), c: /^#[0-9a-f]{6}$/i.test(String(o.c)) ? String(o.c) : "#111111",
-    ...(o.g === true ? { g: true } : {}), ...(t === "nota" ? { s: txt(o.s, 300) } : {}), ...(foto ? { s: foto } : {}), ...(o.fijo === true ? { fijo: true } : {}), ...(typeof o.k === "string" && /^[\w-]{1,24}$/.test(o.k) ? { k: o.k } : {}),
+    ...(o.g === true ? { g: true } : {}), ...(t === "nota" ? { s: txt(o.s, 300), ...(n(o.z, 3, 40) ? { z: n(o.z, 3, 40) } : {}) } : {}), ...(foto ? { s: foto } : {}), ...(o.fijo === true ? { fijo: true } : {}), ...(typeof o.k === "string" && /^[\w-]{1,24}$/.test(o.k) ? { k: o.k } : {}),
     ...(o.f === "hilo" || o.f === "piquete" ? { f: o.f } : {}), ...(n(o.w, 1, 3) ? { w: n(o.w, 1, 3) } : {}), ...(n(o.m, 0, 40) ? { m: n(o.m, 0, 40) } : {}), ...(n(o.o, 0.1, 1) !== undefined && t === "foto" ? { o: n(o.o, 0.1, 1) } : {}),
   };
 }

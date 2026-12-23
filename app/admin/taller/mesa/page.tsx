@@ -7,8 +7,8 @@ import { Mesa } from "./Mesa";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Mesa de dibujo" };
 
-export default async function PaginaMesa({ searchParams }: { searchParams: Promise<{ d?: string; base?: string }> }) {
+export default async function PaginaMesa({ searchParams }: { searchParams: Promise<{ d?: string; base?: string; leccion?: string }> }) {
   if (!(await sesionValida())) redirect("/admin");
-  const { d, base } = await searchParams, id = (d ?? "").replace(/[^\w-]/g, "").slice(0, 40);
-  return <Mesa id={id} inicial={id ? await leerDibujo(id) : null} traeBase={Boolean(base)} doc={await leerDoc()} nube={nubeLista()} />;
+  const { d, base, leccion: l } = await searchParams, leccion = (l ?? "").replace(/[^\w-]/g, "").slice(0, 20), id = leccion ? "" : (d ?? "").replace(/[^\w-]/g, "").slice(0, 40);
+  return <Mesa key={leccion ? "curso" : id || "nuevo"} leccion={leccion} id={id} inicial={id ? await leerDibujo(id) : null} traeBase={Boolean(base)} doc={await leerDoc()} nube={nubeLista()} />;
 }

@@ -4,6 +4,8 @@ import type { Molde, Trazo } from "./datos";
 export type P = [number, number];
 const d2 = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const esCaja = (e: Trazo) => e.t === "foto" || e.t === "elipse";
+/** Alto de la letra de una nota, en mm. */
+export const letra = (e: Trazo) => e.z ?? 5;
 export const cerrado = (e: Trazo) => e.t === "pieza" || e.t === "elipse";
 
 /** Puntos por los que pasa el trazo (curvas y elipses se muestrean). */
@@ -65,7 +67,7 @@ export const largo = (e: Trazo) => { const q = puntos(e); return q.reduce((s, a,
 export const areaDe = (e: Trazo) => Math.abs(area(puntos(e)));
 
 export function caja(e: Trazo): [number, number, number, number] {
-  if (e.t === "nota") return [e.p[0], e.p[1] - 6, e.p[0] + Math.max(...(e.s ?? "").split("\n").map((x) => x.length), 1) * 3, e.p[1] + (e.s ?? "").split("\n").length * 6 - 4];
+  if (e.t === "nota") { const z = letra(e) / 5, l = (e.s ?? "").split("\n"); return [e.p[0], e.p[1] - 6 * z, e.p[0] + Math.max(...l.map((x) => x.length), 1) * 3 * z, e.p[1] + (l.length * 6 - 4) * z]; }
   const q = puntos(e), x = q.map((a) => a[0]), y = q.map((a) => a[1]), m = e.m ?? 0;
   return [Math.min(...x) - m, Math.min(...y) - m, Math.max(...x) + m, Math.max(...y) + m];
 }
@@ -123,7 +125,7 @@ const GROSOR = [0, 0.35, 0.6, 1.1];
 /** Un elemento como SVG a escala (el mismo dibujo para PDF, imagen y SVG). */
 export function comoSvg(e: Trazo): string {
   if (e.t === "foto") return `<image x="${f(e.p[0])}" y="${f(e.p[1])}" width="${f(e.p[2])}" height="${f(e.p[3])}" preserveAspectRatio="none" opacity="${e.o ?? 1}" href="${e.s}"/>`;
-  if (e.t === "nota") return `<text x="${f(e.p[0])}" y="${f(e.p[1])}" font-family="Helvetica, Arial, sans-serif" font-size="5" fill="${e.c}" stroke="none">${(e.s ?? "").split("\n").map((l, i) => `<tspan x="${f(e.p[0])}" dy="${i ? 6 : 0}">${esc(l)}</tspan>`).join("")}</text>`;
+  if (e.t === "nota") return `<text x="${f(e.p[0])}" y="${f(e.p[1])}" font-family="Helvetica, Arial, sans-serif" font-size="${letra(e)}" fill="${e.c}" stroke="none">${(e.s ?? "").split("\n").map((l, i) => `<tspan x="${f(e.p[0])}" dy="${i ? letra(e) * 1.2 : 0}">${esc(l)}</tspan>`).join("")}</text>`;
   const w = GROSOR[e.w ?? 2], m = margen(e), fl = flechas(e);
   return `<path d="${camino(e)}" stroke="${e.c}" stroke-width="${w}"${e.g ? ' stroke-dasharray="3 2"' : ""}/>${m ? `<path d="${m}" stroke="${e.c}" stroke-width=".3" stroke-dasharray="2.5 1.5"/>` : ""}${fl ? `<path d="${fl}" fill="${e.c}" stroke="none"/>` : ""}`;
 }
@@ -145,7 +147,8 @@ export function componer(nombre: string, base: Molde | null, els: Trazo[], firma
   return { nombre, svg, ancho: w, alto: h };
 }
 
-const dentro = (q: P[], m: P) => { let d = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i][1] > m[1] !== q[j][1] > m[1] && m[0] < ((q[j][0] - q[i][0]) * (m[1] - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) d = !d; return d; };
+/** ¿El punto m cae dentro del contorno q? */
+export const dentro = (q: P[], m: P) => { let d = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i][1] > m[1] !== q[j][1] > m[1] && m[0] < ((q[j][0] - q[i][0]) * (m[1] - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) d = !d; return d; };
 
 /**
  * Para el plano de corte: cada pieza cerrada con lo que tiene adentro (notas, piquetes, hilo) sale como un molde aparte,
@@ -316,4 +319,27 @@ export function escalar(e: Trazo, dAncho: number, dLargo: number, arriba: number
     out.push({ id: `${id}n`, t: "nota", c: color, s: `Talla ${k > 0 ? "+" : "−"}${Math.abs(k)}`, p: [r1(x0 + 3), r1(y0 + 8 + (k + abajo) * 6)] });
   }
   return out;
+}
+
+/** Cuánto gira el contorno en el punto i, en grados. Más de 28 es una esquina. */
+function quiebreEn(q: P[], i: number) {
+  const n = q.length, a = q[(i - 1 + n) % n], b = q[i], c = q[(i + 1) % n];
+  let d = Math.abs(Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.atan2(c[1] - b[1], c[0] - b[0]));
+  if (d > Math.PI) d = 2 * Math.PI - d;
+  return (d * 180) / Math.PI;
+}
+
+/** Los puntos que se pueden agarrar: en una pieza, las esquinas siempre; los de una curva, solo si a este acercamiento caben sin amontonarse. */
+export function asasDe(e: Trazo, minMm: number): { i: number; p: P }[] {
+  if (esCaja(e)) return [{ i: 0, p: [e.p[0] + e.p[2], e.p[1] + e.p[3]] }];
+  if (e.t !== "linea" && e.t !== "curva" && e.t !== "pieza") return [];
+  const q = puntos({ ...e, t: "linea" }), n = q.length, todas = q.map((p, i) => ({ i, p }));
+  return e.t !== "pieza" || n < 4 ? todas : todas.filter(({ i }) => quiebreEn(q, i) > 28 || (d2(q[i], q[(i - 1 + n) % n]) >= minMm && d2(q[i], q[(i + 1) % n]) >= minMm));
+}
+
+/** Una pieza llevada a otro ancho o alto, con todo lo suyo (pinzas, hilo, margen que vino del molde) en la misma proporción. */
+export function grupoAMedida(g: Trazo[], ancho: number | null, alto: number | null): Trazo[] {
+  const [e, ...resto] = g, n = aMedida(e, ancho, alto), a = caja({ ...e, m: 0 }), b = caja({ ...n, m: 0 });
+  const fx = (b[2] - b[0]) / (a[2] - a[0] || 1), fy = (b[3] - b[1]) / (a[3] - a[1] || 1), x = (v: number) => a[0] + (v - a[0]) * fx, y = (v: number) => a[1] + (v - a[1]) * fy;
+  return [n, ...resto.map((q) => ({ ...q, p: (esCaja(q) ? [x(q.p[0]), y(q.p[1]), q.p[2] * fx, q.p[3] * fy] : q.p.map((v, i) => (i % 2 ? y(v) : x(v)))).map(r1) }))];
 }

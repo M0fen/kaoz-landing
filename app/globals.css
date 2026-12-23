@@ -26,6 +26,27 @@ html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
 }
+/* En la mesa del taller, deslizar el dedo no devuelve la página: se perdería lo dibujado */
+html:has(.mesa-taller),
+html:has(.mesa-taller) body {
+  overscroll-behavior: none;
+}
+/* Lo que corre hacia abajo solo admite ese gesto; las barras, solo el de lado */
+.mesa-taller,
+.mesa-taller textarea,
+.corre-y {
+  touch-action: pan-y pinch-zoom;
+  overscroll-behavior: contain;
+}
+.corre-x {
+  touch-action: pan-x pinch-zoom;
+  overscroll-behavior: contain;
+}
+@media (min-width: 64rem) {
+  .corre-x.lg\:corre-y {
+    touch-action: pan-y pinch-zoom;
+  }
+}
 
 ::selection {
   background: var(--color-rojo);
