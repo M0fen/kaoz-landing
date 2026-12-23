@@ -30,6 +30,8 @@ const NADA: Estado = { leccion: null, n: 0, fase: "cargando", logro: "", espera:
 const dice = (t: Texto | undefined, f: Foto, a: Foto) => (typeof t === "function" ? t(f, a) : t ?? "");
 /** Lo que tarda en leerse una frase corta. */
 const lectura = (t: string) => Math.max(1100, Math.min(3200, 500 + t.length * 38));
+/** El dibujo resumido en un número, para saber si la mesa volvió a un punto por el que ya pasó. */
+const resumen = (f: Foto) => { let h = f.els.length; for (const e of f.els) for (const n of e.p) h = (h * 31 + Math.round(n * 10)) | 0; return h; };
 const RATO = 13_000, RATO_RETO = 40_000, ESPERA_GUARDADA = 250_000;
 
 export function crearMotor(id: string) {
@@ -37,7 +39,7 @@ export function crearMotor(id: string) {
   const leccion = repaso ? (repaso.leccion.pasos.length ? repaso.leccion : null) : leccionDe(id) ?? null;
   let e: Estado = { ...NADA, leccion, fase: leccion ? "cargando" : "nada" }, a: Foto = mira.ver(), mesa: Mesa | null = null, quitar = () => {};
   let reloj: ReturnType<typeof setTimeout> | undefined, calma: ReturnType<typeof setTimeout> | undefined, seguirSolo: ReturnType<typeof setTimeout> | undefined;
-  let llave = "", imanes = "", dicho = "", turno = 0, conPista = false;
+  let llave = "", imanes = "", dicho = "", turno = 0, conPista = false, punto = "", vueltas = new Map<string, number>();
   const inicios: Record<number, Escena> = {}, oyentes = new Set<() => void>();
   const poner = (c: Partial<Estado>) => { if ((Object.keys(c) as (keyof Estado)[]).every((k) => Object.is(e[k], c[k]))) return; e = { ...e, ...c }; oyentes.forEach((f) => f()); };
   const paso = (): Paso => leccion!.pasos[e.n];
@@ -69,6 +71,12 @@ export function crearMotor(id: string) {
       di = dice(p.di, f, a); nota = dice(p.nota, f, a);
     } catch { /* queda la pista de repetir */ }
     ponImanes(q);
+    // Si siguiendo las pistas vuelve una y otra vez al mismo punto, esa pista no la está sacando de ahí
+    if (e.muestra && f.quieto && !listo && !p.deshace && !p.en && (pista.gesto || pista.senala)) {
+      const aqui = `${resumen(f)}|${JSON.stringify(pista)}`;
+      if (aqui !== punto) { punto = aqui; vueltas.set(aqui, (vueltas.get(aqui) ?? 0) + 1); }
+      if ((vueltas.get(aqui) ?? 0) > 6) pista = { senala: "g-repetir", di: "Empieza este paso otra vez y sigue la mano." };
+    }
     const k = `${pista.senala ?? ""}|${pista.gesto?.t ?? ""}|${pista.di ?? ""}`;
     // En un reto cada pista sirve para una sola acción: hecha esa, vuelve a intentarlo sola
     const otra = k !== llave, muestra = otra && p.reto && llave !== "" ? false : e.muestra;
@@ -102,7 +110,7 @@ export function crearMotor(id: string) {
   async function entrar(i: number, desde?: Foto, escena?: Escena | Promise<Escena>) {
     const mio = ++turno, p = leccion!.pasos[i];
     clearTimeout(reloj); clearTimeout(calma); clearTimeout(seguirSolo); calma = undefined;
-    llave = ""; dicho = ""; conPista = false;
+    llave = ""; dicho = ""; conPista = false; punto = ""; vueltas = new Map();
     const s = escena ?? p.arranque?.();
     if (s) {
       if (s instanceof Promise) poner({ n: i, fase: "cargando", logro: "", di: "Preparando la mesa…", nota: "", fallo: "", muestra: false, pista: {} });
@@ -147,7 +155,7 @@ export function crearMotor(id: string) {
       if (o.bien) return logrado();
       conPista = true; dicho = o.di ?? "No es esa."; poner({ malas: [...e.malas, i], fallo: dicho, pistas: e.pistas + (paso().reto ? 1 : 0) });
     },
-    repetir() { const s = inicios[e.n], p = paso(); if (p.deshace) entrar(0); else if (s) entrar(e.n, undefined, p.arranque ? undefined : s); },
+    repetir() { const s = inicios[e.n], p = paso(); if (p.deshace) entrar(0); else if (s) entrar(e.n, undefined, p.arranque ? undefined : { ...s, encuadre: s.encuadre ?? mira.ver().marco ?? undefined }); },
     atras() { const s = inicios[e.n - 1]; if (s) entrar(e.n - 1, undefined, s); },
     alReto() { const i = leccion!.pasos.length - 1, p = leccion!.pasos[i]; entrar(i, undefined, p.arranque ? undefined : p.desde?.()); },
     deNuevo() { if (leccion) { poner({ pistas: 0, solas: 0 }); entrar(0); } },

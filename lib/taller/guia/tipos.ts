@@ -59,6 +59,8 @@ export type Paso = {
   quita?: boolean;
   /** true: de una sola operación. «varias»: el paso acepta formas intermedias y las revisa él mismo. */
   moldea?: boolean | "varias";
+  /** En este paso la foto cambia de tamaño. */
+  escala?: boolean;
   /** En este paso salen piezas nuevas; en los demás, una pieza de más se quita. */
   nace?: boolean;
 };

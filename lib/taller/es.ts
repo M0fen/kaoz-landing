@@ -38,12 +38,13 @@ export function alEspanol(svg: string, nombre: string, para: string) {
       if (/^BO+Bs$/.test(s)) return "><";
       if (s === "FreeSewing.org/patrons/join") return ">freesewing.org<";
       if (s.includes("&#8220;")) return `>${s.replace(/(\d+)&#8220;/g, (_, n: string) => `${(Number(n) * 2.54).toFixed(2).replace(".", ",")} cm`).replace(/ x /g, " × ").replace(/plugin-annotations:(\w+)/g, (_, k: string) => NOTAS[k] ?? k)} <`;
+      // El renglón con el nombre y la versión del diseño, antes que las reglas de palabras sueltas: si no, sale medio traducido
+      if (/\( ephemeral \)/.test(s)) return `>${nombre}, ${para} <`;
+      if (/ v\d+\.\d+\.\d+$/.test(s)) return `>${nombre} <`;
       // Rótulos sobre líneas, a veces repetidos a lo largo: «simon:chestLine     simon:chestLine»
       if (/^((\w+:)?[A-Za-z]+)(\s|&#160;)+(\w+:)?[A-Za-z]+/.test(s) || LINEAS[s.replace(/^\w+:/, "")]) { const r = s.replace(/(\w+:)?([A-Za-z]+)/g, (m, _p, k: string) => (m.startsWith("&#") || /^\d/.test(k) ? m : LINEAS[k] ?? PARTES[k] ?? m)); if (r !== s) return `>${r} <`; }
       if (/^(\w+:)?[A-Za-z]+$/.test(s)) { const es = PARTES[s.replace(/^\w+:/, "")]; return es ? `>${es} <` : todo; }
       if (/^[A-Z][a-z]+day, /.test(s)) return `>${hoy} <`;
-      if (/\( ephemeral \)/.test(s)) return `>${nombre}, ${para} <`;
-      if (/ v\d+\.\d+\.\d+$/.test(s)) return `>${nombre} <`;
       if (s.includes("plugin-annotations:")) return `>${s.replace(/plugin-annotations:(\w+)/g, (_, k: string) => NOTAS[k] ?? k).replace(/,/g, " ").replace(/\s+/g, " ").trim()} <`;
       return todo;
     });

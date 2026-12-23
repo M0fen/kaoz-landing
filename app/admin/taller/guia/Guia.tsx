@@ -11,7 +11,7 @@ import { Senales } from "./Senales";
 import "./guia.css";
 
 /** Pistas que son para arreglar algo: se leen siempre. */
-const DEVUELTAS = ["deshacer", "rehacer", "g-repetir", "c-cerrar", "f-cerrar", "cancelar", "corte", "ficha", "vertodo", "ayuda"];
+const DEVUELTAS = ["deshacer", "rehacer", "g-repetir", "c-cerrar", "f-cerrar", "cancelar", "corte", "ficha", "vertodo", "ayuda-cerrar"];
 const B = "inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center px-4 text-[15px] font-semibold";
 
 /** La tira de la guía: una instrucción a la vez, arriba de la mesa. Las señales van encima de todo. */

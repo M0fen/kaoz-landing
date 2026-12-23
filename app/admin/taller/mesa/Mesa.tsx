@@ -230,7 +230,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
     setCambios(0); setGuardadoEn(0);
     if (n.encuadre) encuadrar(n.encuadre, false);
     pintar((v) => v + 1);
-    mira.poner({ els: n.els, i: 0, hay: false, base: Boolean(b), sel: n.sel ?? "", herr: h, tmp: null, bordes: [], calib: null, menu: false, tallas: false, ayuda: false, corte: null, ficha: null, medidas: MEDIDAS_BASE, quieto: true, ...(n.iman !== undefined ? { iman: n.iman } : {}), ...(n.nombre !== undefined ? { nombre: n.nombre } : {}) });
+    mira.poner({ els: n.els, i: 0, pila: hist.current.pila, base: Boolean(b), sel: n.sel ?? "", herr: h, tmp: null, bordes: [], calib: null, menu: false, tallas: false, ayuda: false, corte: null, ficha: null, medidas: MEDIDAS_BASE, quieto: true, ...(n.iman !== undefined ? { iman: n.iman } : {}), ...(n.nombre !== undefined ? { nombre: n.nombre } : {}) });
   };
 
   // Los gestos leen lo último sin esperar a que React pinte: el estado y su copia cambian juntos
@@ -399,7 +399,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
     pegar.current = ponerFoto;
     medidasRef.current = medidas;
     sucioRef.current = !practica && cambios !== guardadoEn;
-    mira.poner({ els, i: hist.current.i, hay: hist.current.i < hist.current.pila.length - 1, sel, herr, tmp, iman, nombre, base: Boolean(base), vista, tam, bordes, calib, menu, tallas, medidas, ayuda });
+    mira.poner({ els, i: hist.current.i, pila: hist.current.pila, sel, herr, tmp, iman, nombre, base: Boolean(base), vista, tam, bordes, calib, menu, tallas, medidas, ayuda });
     teclas.current = (e) => {
       if (escrito(e.target) || corte || ficha) return;
       const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
@@ -614,6 +614,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
     else if (modo === "mover" || modo === "borrar") {
       // Una marca que ella saca de su pieza queda suelta; si cae en otra, desde ahí es de esa
       const x = modo === "mover" && g.antes ? a.els.find((q) => q.id === g.antes!.id) : undefined;
+      if (x && g.asa < 0 && Math.hypot(x.p[0] - g.antes!.p[0], x.p[1] - g.antes!.p[1]) * a.vista.k > 8) mira.hito("mover");
       if (x?.k && !cerrado(x) && !g.junto.length) {
         const pieza = gruposDe(a.els).grupos.find((q) => q[0].k === x.k)?.[0], c = caja({ ...x, m: 0 });
         if (pieza && !dentro(puntos(pieza), [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2])) elsYa(a.els.map((q) => { if (q.id !== x.id) return q; const { k: _k, ...libre } = q; void _k; return libre; }));
@@ -693,7 +694,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
         <button type="button" data-guia="rehacer" className={CHICO} disabled={h.i >= h.pila.length - 1} onClick={() => paso(1)} title="Ctrl + Mayús + Z">Rehacer</button>
         <button type="button" data-guia="guardar" className={`${BOTON} ${sucio ? "bg-tiza text-black" : "border border-tiza/40"}`} disabled={ocupado} onClick={guardarDibujo}>{ocupado ? "Guardando…" : sucio ? "Guardar" : "Guardado"}</button>
         <button type="button" data-guia="exportar" className={`${BOTON} bg-rojo text-black`} aria-expanded={menu} disabled={trabajo === "exportar"} onClick={() => setMenu(!menu)}>{trabajo === "exportar" ? "Armando…" : "Exportar"}</button>
-        <button type="button" data-guia="ayuda" aria-expanded={ayuda} className={ayuda ? `${BOTON} bg-tiza text-black` : CHICO} onClick={() => setAyuda(!ayuda)}>Ayuda</button>
+        <button type="button" data-guia="ayuda" aria-expanded={ayuda} className={ayuda ? `${BOTON} bg-tiza text-black` : CHICO} onClick={() => { if (!corte && !ficha) setAyuda(!ayuda); }}>Ayuda</button>
         </div>
         {menu && (
           <div className="absolute right-3 top-full z-20 mt-1 flex w-72 flex-col border border-tiza/30 bg-noche shadow-xl">

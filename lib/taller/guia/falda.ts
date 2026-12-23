@@ -1,7 +1,7 @@
 // La falda del curso: las mismas piezas que Eme va haciendo en las lecciones, sacadas con el motor real de la mesa.
 // Sirven para dejar lista la mesa al empezar cada lección y para revisar lo que ella hizo. Todo en milímetros.
 import type { Trazo } from "../datos";
-import { alTrazo, bordeEn, caja, cerrado, curvarLado, darVuelo, dentro, desdoblar, distancia, gruposDe, pinza, puntos, type P } from "../trazos";
+import { alTrazo, areaDe, asasDe, bordeEn, caja, cerrado, curvarLado, darVuelo, dentro, desdoblar, distancia, gruposDe, pinza, puntos, type P } from "../trazos";
 
 export const NEGRO = "#111111", ROJO = "#ee1c25";
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -84,17 +84,20 @@ export function simetrica(e: Trazo, tol = 3): boolean {
   const c = caja({ ...e, m: 0 }), cx = (c[0] + c[2]) / 2;
   return puntos(e).every((p) => distancia({ ...e, m: 0 }, [2 * cx - p[0], p[1]]) <= tol);
 }
-/** Un punto adentro de la pieza y lejos de todo lo dibujado, para mostrar dónde tocarla. */
-export function libre(e: Trazo, els: Trazo[]): P {
-  if (e.t === "nota" || e.t === "foto") { const c = caja(e); return [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2]; }
-  if (!cerrado(e)) { const q = puntos(e); return q[Math.floor(q.length / 2)]; }
-  const q = puntos(e), c = caja({ ...e, m: 0 }), otros = els.filter((x) => x.t !== "foto");
-  let mejor: P = [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], max = -1;
-  for (let i = 1; i < 14; i++) for (let j = 1; j < 14; j++) {
-    const p: P = [c[0] + ((c[2] - c[0]) * i) / 14, c[1] + ((c[3] - c[1]) * j) / 14];
-    if (!dentro(q, p)) continue;
-    const d = Math.min(...otros.map((x) => distancia(x, p)));
-    if (d > max) { max = d; mejor = p; }
+/** Dónde tocar un elemento (con k píxeles por milímetro) para agarrarlo entero: sin nada encima y lejos de sus propias puntas, que lo estiran. */
+export function libre(e: Trazo, els: Trazo[], k: number): P {
+  const c = caja({ ...e, m: 0 }), centro: P = [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], pz = cerrado(e), fondo = e.t === "foto" || e.t === "nota", q = puntos(e), cand: P[] = [];
+  if (pz || fondo) for (let i = 1; i < 14; i++) for (let j = 1; j < 14; j++) { const p: P = [c[0] + ((c[2] - c[0]) * i) / 14, c[1] + ((c[3] - c[1]) * j) / 14]; if (!pz || dentro(q, p)) cand.push(p); }
+  else for (let i = 1; i < q.length; i++) for (const t of [0.25, 0.5, 0.75]) cand.push([q[i - 1][0] + (q[i][0] - q[i - 1][0]) * t, q[i - 1][1] + (q[i][1] - q[i - 1][1]) * t]);
+  // Una pieza más pequeña gana el toque; sobre una foto lo gana cualquier pieza
+  const otros = els.filter((x) => x.t !== "foto" && (x.id !== e.id || pz)), tapan = pz || e.t === "foto" ? els.filter((x) => x.id !== e.id && cerrado(x) && !x.fijo && (!pz || areaDe(x) < areaDe(e))).map(puntos) : [], asas = asasDe(e, 30 / k);
+  // En una pieza, lo más adentro posible; en lo demás basta con que quepa el dedo, y se prefiere el medio
+  const medio = fondo ? centro : q.length > 2 ? q[Math.floor(q.length / 2)] : cand[1] ?? q[0], tope = pz ? Infinity : fondo ? Math.min(60 / k, Math.min(c[2] - c[0], c[3] - c[1]) * 0.2) : 40 / k;
+  let mejor = pz ? centro : medio, max = -Infinity;
+  for (const p of pz ? cand : [medio, ...cand]) {
+    if (tapan.some((t) => dentro(t, p))) continue;
+    const v = Math.min(tope, ...otros.map((x) => distancia(x, p)), ...asas.map((a) => Math.hypot(a.p[0] - p[0], a.p[1] - p[1]))) - (pz ? 0 : Math.hypot(p[0] - medio[0], p[1] - medio[1]) * 0.001);
+    if (v > max) { max = v; mejor = p; }
   }
   return mejor;
 }

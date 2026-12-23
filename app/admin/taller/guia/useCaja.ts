@@ -2,22 +2,41 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-export type Caja = { x: number; y: number; w: number; h: number };
+/** Con fuera, el control existe pero una barra que se desliza lo tiene escondido. */
+export type Caja = { x: number; y: number; w: number; h: number; fuera?: boolean };
 
-/** Dónde está en pantalla un control de la mesa (por su data-guia), siguiéndolo si se mueve. Con traer, lo pone a la vista. */
-export function useCaja(clave: string | undefined, traer = false): Caja | null {
+/** Las barras y hojas que se deslizan recortan lo que llevan adentro: por ellas un control puede existir y no verse. */
+function recortes(el: Element): Element[] {
+  const o: Element[] = [];
+  for (let p = el.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (/auto|scroll|hidden|clip/.test(s.overflowX + s.overflowY)) o.push(p); }
+  return o;
+}
+/** Qué parte del control se alcanza a ver, de 0 a 1. */
+function seVe(b: DOMRect, por: Element[]): number {
+  let x0 = Math.max(0, b.left), y0 = Math.max(0, b.top), x1 = Math.min(window.innerWidth, b.right), y1 = Math.min(window.innerHeight, b.bottom);
+  for (const p of por) { const r = p.getBoundingClientRect(); x0 = Math.max(x0, r.left); y0 = Math.max(y0, r.top); x1 = Math.min(x1, r.right); y1 = Math.min(y1, r.bottom); }
+  return (Math.max(0, x1 - x0) * Math.max(0, y1 - y0)) / (b.width * b.height);
+}
+
+const escribiendo = (menos: Element) => { const e = document.activeElement; return Boolean(e) && e !== menos && e!.matches("input, textarea, select"); };
+
+/**
+ * Dónde está en pantalla un control de la mesa (por su data-guia), siguiéndolo si se mueve.
+ * Con traer, lo pone a la vista (en el centro, si se pide así) y, si ella desliza la barra y lo esconde, a los dos segundos de quietud lo vuelve a traer.
+ */
+export function useCaja(clave: string | undefined, traer: "" | "siempre" | "centro" = ""): Caja | null {
   const [v, setV] = useState<{ clave: string; caja: Caja } | null>(null);
   useEffect(() => {
     if (!clave) return;
-    let id = 0, antes = "", intentos = traer ? 0 : 3, ultimo = 0;
+    let id = 0, antes = "", el: Element | null = null, por: Element[] = [], traido = false, movio = 0, enVano = "";
     const ver = () => {
-      const el = document.querySelector(`[data-guia="${clave}"]`), b = el?.getBoundingClientRect();
+      const hoy = document.querySelector(`[data-guia="${clave}"]`), b = hoy?.getBoundingClientRect(), ya = performance.now();
+      if (hoy !== el) { el = hoy; por = hoy && traer ? recortes(hoy) : []; traido = false; enVano = ""; }
       if (el && b && b.width > 0) {
-        // Se trae a la vista al aparecer; si algo cortó el viaje y sigue por fuera, se intenta un par de veces más
-        const fuera = b.top < 0 || b.left < 0 || b.bottom > window.innerHeight || b.right > window.innerWidth, ya = performance.now();
-        if (intentos < 3 && ya - ultimo > 800 && (intentos === 0 || fuera)) { intentos++; ultimo = ya; el.scrollIntoView({ block: "nearest", inline: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
-        const t = [b.left, b.top, b.width, b.height].map((n) => Math.round(n)).join();
-        if (t !== antes) { antes = t; setV({ clave, caja: { x: b.left, y: b.top, w: b.width, h: b.height } }); }
+        const t = [b.left, b.top, b.width, b.height].map((n) => Math.round(n)).join(), parte = traer ? seVe(b, por) : 1, fuera = parte < 0.45, firma = `${t}${fuera}`;
+        if (firma !== antes) { antes = firma; movio = ya; enVano = ""; setV({ clave, caja: { x: b.left, y: b.top, w: b.width, h: b.height, fuera } }); }
+        // Si ya se intentó desde ahí y no se movió, no hay cómo mostrarlo: no se insiste. Tampoco mientras escribe en otra casilla
+        if (traer && t !== enVano && (!traido || (parte < 0.9 && ya - movio > 1800 && !escribiendo(el)))) { traido = true; enVano = t; movio = ya; el.scrollIntoView({ block: traer === "centro" ? "center" : "nearest", inline: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
       } else if (antes) { antes = ""; setV(null); }
       id = requestAnimationFrame(ver);
     };

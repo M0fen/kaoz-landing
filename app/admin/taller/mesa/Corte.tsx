@@ -70,11 +70,11 @@ export default function Corte({ fuentes, nombre, cerrar, practica = false, memor
   const usado = plan && plan.largo > 0 ? Math.min(100, Math.round((plan.area / (plan.largo * plan.util)) * 100)) : 0;
   const valor = Number(precio.replace(/[^\d]/g, "")) || 0;
   // Para la guía: qué tela, qué piezas y dónde queda en pantalla la última pieza del plano
+  const ultimo = useMemo((): [number, number] | null => { const q = plan?.puestos.at(-1); return plan && q ? [1 + (q.v + q.h / 2) * k, 1 + (plan.util - q.u - q.w / 2) * k] : null; }, [plan, k]);
   useEffect(() => {
     if (!piezas || !plan) return mira.poner({ corte: { ancho: 0, precio: 0, compra: 0, largo: 0, n: 0, cant: [], mano: false, agarre: null } });
-    const q = plan.puestos[plan.puestos.length - 1];
-    mira.poner({ corte: { ancho: o.ancho, precio: valor, compra, largo: plan.largo, n: piezas.length, cant: piezas.map((p) => cant[p.id] ?? 0), mano: Boolean(mano), agarre: q ? [1 + (q.v + q.h / 2) * k, 1 + (plan.util - q.u - q.w / 2) * k] : null } });
-  }, [piezas, plan, o.ancho, valor, compra, cant, mano, k]);
+    mira.poner({ corte: { ancho: o.ancho, precio: valor, compra, largo: plan.largo, n: piezas.length, cant: piezas.map((p) => cant[p.id] ?? 0), mano: Boolean(mano), agarre: ultimo } });
+  }, [piezas, plan, o.ancho, valor, compra, cant, mano, ultimo]);
   useEffect(() => () => mira.poner({ corte: null }), []);
   const ponAncho = (t: string) => { setAnchoTxt(t); const v = Number(t.replace(",", ".")) * 10; if (v >= 300 && v <= 3200) cambia(() => setO((x) => ({ ...x, ancho: v }))); };
   const alDoblez = (id: number, si: boolean) => cambia(() => { setDoblez({ ...doblez, [id]: si }); if (si && !o.doblada) setO({ ...o, doblada: true }); });
@@ -209,8 +209,10 @@ export default function Corte({ fuentes, nombre, cerrar, practica = false, memor
             ) : <span className="text-[15px] text-humo">Toca una pieza para moverla, girarla o voltearla a tu gusto.</span>}
             {mano && <button type="button" data-guia="c-auto" className={`${CHICO} ml-auto`} onClick={() => { setMano(null); setSel(-1); }}>Volver al acomodo automático</button>}
           </div>
-          <div ref={caja} className="min-h-0 flex-1 overflow-auto overscroll-contain bg-white p-3 max-lg:min-h-[22rem] max-lg:basis-[22rem]">
+          <div ref={caja} className="relative min-h-0 flex-1 overflow-auto overscroll-contain bg-white p-3 max-lg:min-h-[22rem] max-lg:basis-[22rem]">
             <canvas ref={lienzo} data-guia="c-plano" className="max-w-none touch-none" style={{ cursor: sel >= 0 ? "grab" : "pointer" }} onPointerDown={abajo} onPointerMove={mueve} onPointerUp={() => (arrastre.current = null)} onPointerCancel={() => (arrastre.current = null)} aria-label="Plano con las piezas acomodadas en la tela" />
+            {/* Dónde está la pieza que la guía pide mover: así la puede traer a la vista */}
+            {ultimo && <span aria-hidden data-guia="c-agarre" className="pointer-events-none absolute h-16 w-40" style={{ left: ultimo[0] - 24, top: ultimo[1] - 20 }} />}
           </div>
           <p className="border-t border-tiza/20 px-4 py-2 text-[14px] text-humo">La tela está acostada: el largo corre hacia la derecha{o.doblada ? " y la línea roja de arriba es el doblez" : ""}. El hilo de cada pieza corre a lo largo de la tela.</p>
         </div>
