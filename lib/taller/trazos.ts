@@ -109,10 +109,11 @@ export function simplificar(q: P[], eps: number): P[] {
 }
 
 /** Mueve, refleja o gira un elemento alrededor del centro de su caja. */
-export function transformar(e: Trazo, como: "espejo" | "girar" | "copiar"): Trazo {
-  const c = caja({ ...e, m: 0 }), cx = (c[0] + c[2]) / 2, cy = (c[1] + c[3]) / 2;
+export function transformar(e: Trazo, como: "espejo" | "girar" | "copiar", eje?: P): Trazo {
+  // Con eje, varios elementos giran o se reflejan juntos alrededor del mismo punto (una pieza con sus marcas)
+  const c = caja({ ...e, m: 0 }), cx = eje?.[0] ?? (c[0] + c[2]) / 2, cy = eje?.[1] ?? (c[1] + c[3]) / 2;
   if (como === "copiar") return { ...e, id: `${Date.now()}${Math.round(Math.random() * 999)}`, p: esCaja(e) ? [e.p[0] + 15, e.p[1] + 15, e.p[2], e.p[3]] : e.p.map((n) => n + 15) };
-  if (esCaja(e)) return como === "girar" ? { ...e, p: [cx - e.p[3] / 2, cy - e.p[2] / 2, e.p[3], e.p[2]] } : e;
+  if (esCaja(e)) { const mx = e.p[0] + e.p[2] / 2, my = e.p[1] + e.p[3] / 2; return como === "girar" ? { ...e, p: [cx - (my - cy) - e.p[3] / 2, cy + (mx - cx) - e.p[2] / 2, e.p[3], e.p[2]] } : { ...e, p: [2 * cx - mx - e.p[2] / 2, e.p[1], e.p[2], e.p[3]] }; }
   return { ...e, p: e.p.map((n, i) => (como === "espejo" ? (i % 2 ? n : 2 * cx - n) : i % 2 ? cy + (e.p[i - 1] - cx) : cx - (e.p[i + 1] - cy))) };
 }
 
@@ -157,13 +158,23 @@ export function porPiezas(els: Trazo[]): { piezas: Molde[]; sueltos: Trazo[] } {
 
 /** Cada pieza cerrada con lo que tiene adentro; lo que no cae en ninguna queda suelto. */
 export function gruposDe(els: Trazo[]): { grupos: Trazo[][]; sueltos: Trazo[] } {
-  const dib = els.filter((e) => e.t !== "foto"), cerr = dib.filter(cerrado).sort((a, b) => areaDe(a) - areaDe(b));
+  const dib = els.filter((e) => e.t !== "foto"), grupo = new Map<string, Trazo[]>(), sueltos: Trazo[] = [];
+  // Primero los grupos que ya vienen armados (moldes base vueltos editables): manda su contorno más grande
+  const porK = new Map<string, Trazo[]>();
+  for (const e of dib) if (e.k) porK.set(e.k, [...(porK.get(e.k) ?? []), e]);
+  const armados = new Set<string>();
+  for (const g of porK.values()) {
+    const cabeza = g.filter(cerrado).sort((a, b) => areaDe(b) - areaDe(a))[0];
+    if (!cabeza) continue;
+    grupo.set(cabeza.id, [cabeza, ...g.filter((e) => e.id !== cabeza.id)]);
+    for (const e of g) armados.add(e.id);
+  }
+  const libres = dib.filter((e) => !armados.has(e.id)), cerr = [...libres.filter(cerrado), ...[...grupo.values()].map((g) => g[0])].sort((a, b) => areaDe(a) - areaDe(b));
   const centro = (e: Trazo): P => { const c = caja({ ...e, m: 0 }); return [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2]; };
-  const grupo = new Map<string, Trazo[]>(), sueltos: Trazo[] = [];
   // Una pieza cerrada dentro de otra más grande es un detalle de esa (un bolsillo marcado, un ojal), no otra pieza
   const madre = (e: Trazo) => cerr.find((c) => c.id !== e.id && areaDe(c) > (cerrado(e) ? areaDe(e) : 0) && dentro(puntos(c), centro(e)));
-  for (const c of cerr) if (!madre(c)) grupo.set(c.id, [c]);
-  for (const e of dib) {
+  for (const c of libres.filter(cerrado)) if (!madre(c)) grupo.set(c.id, [c]);
+  for (const e of libres) {
     if (grupo.has(e.id)) continue;
     let m = madre(e);
     while (m && !grupo.has(m.id)) m = madre(m);
@@ -187,17 +198,17 @@ function moldeDe(g: Trazo[]): Molde {
 
 /** Una copia del grupo con ids nuevos, corrida para que su centro quede en m. */
 export function copiaEn(g: Trazo[], m: P): Trazo[] {
-  const c = caja({ ...g[0], m: 0 }), dx = m[0] - (c[0] + c[2]) / 2, dy = m[1] - (c[1] + c[3]) / 2;
-  return g.map((e, i) => ({ ...e, id: `${Date.now()}${i}${Math.round(Math.random() * 999)}`, p: esCaja(e) ? [e.p[0] + dx, e.p[1] + dy, e.p[2], e.p[3]] : e.p.map((n, j) => Math.round((n + (j % 2 ? dy : dx)) * 10) / 10) }));
+  const c = caja({ ...g[0], m: 0 }), dx = m[0] - (c[0] + c[2]) / 2, dy = m[1] - (c[1] + c[3]) / 2, k = g.length > 1 ? `c${Date.now().toString(36)}${Math.round(Math.random() * 999)}` : undefined;
+  return g.map((e, i) => ({ ...e, ...(k ? { k } : {}), id: `${Date.now()}${i}${Math.round(Math.random() * 999)}`, p: esCaja(e) ? [e.p[0] + dx, e.p[1] + dy, e.p[2], e.p[3]] : e.p.map((n, j) => Math.round((n + (j % 2 ? dy : dx)) * 10) / 10) }));
 }
 
 /**
  * El borde de un trazo que queda bajo el punto m, para casar costuras: en una pieza es el lado entre dos esquinas
  * (se extiende mientras el contorno no quiebre más de 28°); en lo demás, el trazo entero.
  */
-export function bordeEn(e: Trazo, m: P): { p: P[]; l: number } {
+export function bordeEn(e: Trazo, m: P): { p: P[]; l: number; ini: number; fin: number } {
   const q = puntos(e);
-  if (!cerrado(e) || q.length < 3) return { p: q, l: largo(e) };
+  if (!cerrado(e) || q.length < 3) return { p: q, l: largo(e), ini: 0, fin: q.length - 2 };
   const n = q.length, seg = (i: number): [P, P] => [q[((i % n) + n) % n], q[(((i + 1) % n) + n) % n]];
   let cual = 0, min = Infinity;
   for (let i = 0; i < n; i++) { const [a, b] = seg(i), l = d2(a, b) || 1, t = Math.max(0, Math.min(1, ((m[0] - a[0]) * (b[0] - a[0]) + (m[1] - a[1]) * (b[1] - a[1])) / (l * l))), d = d2(m, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); if (d < min) { min = d; cual = i; } }
@@ -207,7 +218,7 @@ export function bordeEn(e: Trazo, m: P): { p: P[]; l: number } {
   while (pasos++ < 2 * n && !quiebre(fin) && ((fin + 1 - ini) % n + n) % n !== 0) fin++;
   const out: P[] = [seg(ini)[0]];
   for (let i = ini; i <= fin; i++) out.push(seg(i)[1]);
-  return { p: out, l: out.reduce((s, a, i) => (i ? s + d2(a, out[i - 1]) : 0), 0) };
+  return { p: out, l: out.reduce((s, a, i) => (i ? s + d2(a, out[i - 1]) : 0), 0), ini, fin };
 }
 
 // ---------- Transformaciones de patronaje (sobre piezas hechas punto por punto) ----------
@@ -271,16 +282,38 @@ export function aPieza(e: Trazo): Trazo | null {
   return { ...resto, t: "pieza", p: q.flat().map(r1), ...(e.g ? { g: true } : {}) };
 }
 
+/** Curva un lado de la pieza para que pase por el punto m (sisa, escote, cadera). El lado va de esquina a esquina y se puede volver a curvar. */
+export function curvarLado(e: Trazo, lado: { ini: number; fin: number }, m: P): Trazo {
+  const q = puntos(e), n = q.length, en = (i: number) => q[((i % n) + n) % n], a = en(lado.ini), b = en(lado.fin + 1), c: P = [2 * m[0] - (a[0] + b[0]) / 2, 2 * m[1] - (a[1] + b[1]) / 2];
+  const pasos = Math.max(6, Math.min(14, Math.round((d2(a, m) + d2(m, b)) / 30))), curva: P[] = [];
+  for (let i = 1; i < pasos; i++) { const t = i / pasos, u = 1 - t; curva.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); }
+  // La pieza se recorre desde el final del lado hasta su comienzo, y ahí entra la curva nueva
+  const resto: P[] = [];
+  for (let i = lado.fin + 1; ; i++) { resto.push(en(i)); if (((i - lado.ini) % n + n) % n === 0) break; if (resto.length > n) break; }
+  return { ...e, p: [...resto, ...curva].flat().map(r1) };
+}
+
+/** Lleva un elemento a un ancho y alto exactos (su recuadro), dejando quieta la esquina de arriba a la izquierda. Una línea toma el largo pedido. */
+export function aMedida(e: Trazo, ancho: number | null, alto: number | null, largoLinea: number | null = null): Trazo {
+  if (largoLinea && e.t === "linea" && e.p.length === 4) { const l = Math.hypot(e.p[2] - e.p[0], e.p[3] - e.p[1]) || 1, f = largoLinea / l; return { ...e, p: [e.p[0], e.p[1], e.p[0] + (e.p[2] - e.p[0]) * f, e.p[1] + (e.p[3] - e.p[1]) * f].map(r1) }; }
+  const c = caja({ ...e, m: 0 }), w = c[2] - c[0], h = c[3] - c[1];
+  let fx = ancho && w > 0.5 ? ancho / w : 1, fy = alto && h > 0.5 ? alto / h : 1;
+  if (e.t === "foto") { const f = ancho ? fx : fy; fx = f; fy = f; }
+  if (esCaja(e)) return { ...e, p: [e.p[0], e.p[1], e.p[2] * fx, e.p[3] * fy].map(r1) };
+  return { ...e, p: e.p.map((v, i) => (i % 2 ? c[1] + (v - c[1]) * fy : c[0] + (v - c[0]) * fx)).map(r1) };
+}
+
 /** Tallas vecinas de una pieza: crece o se encoge en ancho y largo desde su centro, una copia por talla. Es un escalado proporcional. */
-export function escalar(e: Trazo, dAncho: number, dLargo: number, arriba: number, abajo: number): Trazo[] {
-  const c = caja({ ...e, m: 0 }), w = c[2] - c[0] || 1, h = c[3] - c[1] || 1, cx = (c[0] + c[2]) / 2, cy = (c[1] + c[3]) / 2, out: Trazo[] = [];
+export function escalar(e: Trazo, dAncho: number, dLargo: number, arriba: number, abajo: number, fijo: [number, number] = [0.5, 0.5]): Trazo[] {
+  // El punto fijo es el que no se mueve entre tallas: 0 a 1 a lo ancho y a lo alto del recuadro de la pieza
+  const c = caja({ ...e, m: 0 }), w = c[2] - c[0] || 1, h = c[3] - c[1] || 1, cx = c[0] + w * fijo[0], cy = c[1] + h * fijo[1], out: Trazo[] = [];
   for (let k = -abajo; k <= arriba; k++) {
     if (!k) continue;
     const fx = (w + k * dAncho) / w, fy = (h + k * dLargo) / h, id = `${Date.now()}${k + 50}${Math.round(Math.random() * 999)}`, color = k > 0 ? "#1456c4" : "#0d8a4f";
     if (fx <= 0.2 || fy <= 0.2) continue;
-    const p = esCaja(e) ? [cx - (w * fx) / 2, cy - (h * fy) / 2, w * fx, h * fy] : e.p.map((n, i) => (i % 2 ? cy + (n - cy) * fy : cx + (n - cx) * fx));
+    const x0 = cx + (c[0] - cx) * fx, y0 = cy + (c[1] - cy) * fy, p = esCaja(e) ? [x0, y0, w * fx, h * fy] : e.p.map((n, i) => (i % 2 ? cy + (n - cy) * fy : cx + (n - cx) * fx));
     out.push({ ...e, id, c: color, g: true, w: 1, p: p.map(r1) });
-    out.push({ id: `${id}n`, t: "nota", c: color, s: `Talla ${k > 0 ? "+" : "−"}${Math.abs(k)}`, p: [r1(cx - (w * fx) / 2 + 3), r1(cy - (h * fy) / 2 + 8)] });
+    out.push({ id: `${id}n`, t: "nota", c: color, s: `Talla ${k > 0 ? "+" : "−"}${Math.abs(k)}`, p: [r1(x0 + 3), r1(y0 + 8 + (k + abajo) * 6)] });
   }
   return out;
 }
