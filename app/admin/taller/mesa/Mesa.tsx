@@ -18,6 +18,7 @@ import { useDoc } from "../useDoc";
 const Corte = dynamic(() => import("./Corte"), { ssr: false });
 const Ficha = dynamic(() => import("./Ficha"), { ssr: false });
 const Imprimir = dynamic(() => import("../Imprimir"), { ssr: false });
+const Copiar = dynamic(() => import("./Copiar"), { ssr: false });
 const Guia = dynamic(() => import("../guia/Guia"), { ssr: false, loading: () => <div className="guia-tira" /> });
 const Consulta = dynamic(() => import("../guia/Consulta"), { ssr: false });
 /** Punto que no se mueve al sacar tallas: dónde está, de 0 a 1, a lo ancho y a lo alto de la pieza. */
@@ -58,6 +59,8 @@ const CHICO = `${BOTON} border border-tiza/30 hover:bg-tiza/10`;
 const cm = (mm: number) => `${(mm / 10).toFixed(1).replace(".", ",")} cm`;
 const nuevoId = () => `${Date.now()}${Math.round(Math.random() * 999)}`;
 const r1 = (n: number) => Math.round(n * 10) / 10;
+/** Lo que queda al borrar algo. La foto de una prenda copiada se va con su pieza: está fija y sola no serviría. */
+const sin = (els: Trazo[], x: Trazo) => els.filter((y) => y.id !== x.id && !(x.t === "pieza" && x.k && y.t === "foto" && y.k === x.k));
 /** Los renglones de una etiqueta de pieza, para llenarlos sin tocar el resto del texto. */
 const RENGLONES = ["Pieza", "Talla", "Cortar"];
 const renglon = (s: string, k: string) => s.match(new RegExp(`^${k}: ?(.*)$`, "m"))?.[1] ?? "";
@@ -65,7 +68,7 @@ const conRenglon = (s: string, k: string, v: string) => s.replace(new RegExp(`^$
 const escrito = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable || (t instanceof HTMLInputElement && !["range", "color", "checkbox", "file"].includes(t.type)));
 
 /** Con leccion, la mesa es de práctica: la guía la acompaña, no guarda borradores ni pregunta al salir. */
-export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, leccion = "" }: { id: string; inicial: Dibujo | null; traeBase: boolean; doc: Doc; nube: boolean; leccion?: string }) {
+export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, leccion = "", copiar = false }: { id: string; inicial: Dibujo | null; traeBase: boolean; doc: Doc; nube: boolean; leccion?: string; copiar?: boolean }) {
   const practica = Boolean(leccion);
   const { doc, guardar, aviso, setAviso, ocupado } = useDoc(docInicial, nube);
   const [id] = useState(() => idInicial || String(Date.now()));
@@ -86,6 +89,9 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
   const [menu, setMenu] = useState(false);
   const [ficha, setFicha] = useState(false);
   const [papel, setPapel] = useState(false);
+  const [copiando, setCopiando] = useState(copiar);
+  // Llegó por «Copiar una prenda»: al recargar no tiene por qué volver a abrirse sola
+  useEffect(() => { if (copiar) window.history.replaceState(null, "", "/admin/taller/mesa"); }, [copiar]);
   const [cotas, setCotas] = useState(false);
   // El lado de la pieza elegida al que se le está dando la medida exacta
   const [ladoDe, setLadoDe] = useState<{ id: string; i: number; crece: Crece } | null>(null);
@@ -163,7 +169,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
     } catch {}
     if (b) { setBase(b); hist.current.bases = [b]; if (!inicial) setNombre((n) => (n === "Dibujo nuevo" ? b!.nombre : n)); }
     // Un dibujo guardado sin molde abre mostrando todo lo dibujado, no una esquina vacía
-    const suyos = inicial?.elementos ?? [];
+    const suyos = inicial?.elementos ?? hist.current.pila[0] ?? [];
     if (!b && suyos.length) { const c = suyos.map(caja), x0 = Math.min(...c.map((q) => q[0])), y0 = Math.min(...c.map((q) => q[1])), w = Math.max(...c.map((q) => q[2])) - x0, h = Math.max(...c.map((q) => q[3])) - y0, an = Math.max(w, 250), al = Math.max(h, 180); encajar({ x: x0 - (an - w) / 2, y: y0 - (al - h) / 2, ancho: an, alto: al }, t); }
     else encajar(b, t);
     const rueda = (e: WheelEvent) => {
@@ -230,14 +236,14 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
   const cargar = (n: Escena) => {
     const b = n.base ?? null, h = (n.herr ?? "mover") as Herr;
     hist.current = { pila: [n.els], bases: [b], i: 0 };
-    elsYa(n.els); tmpYa(null); setBase(b); setSel(n.sel ?? ""); setHerr(h); setBordes([]); setCalib(null); setReal(""); setMenu(false); setTallas(false); setEstante(false); setCorte(null); setFicha(false); setPapel(false); setCotas(false); setAyuda(false); setAviso(null); setMedidas(MEDIDAS_BASE);
+    elsYa(n.els); tmpYa(null); setBase(b); setSel(n.sel ?? ""); setHerr(h); setBordes([]); setCalib(null); setReal(""); setMenu(false); setTallas(false); setEstante(false); setCorte(null); setFicha(false); setPapel(false); setCopiando(false); setCotas(false); setAyuda(false); setAviso(null); setMedidas(MEDIDAS_BASE);
     setColor(COLORES[0][0]); setGrosor(2); setGuion(false); setTenue(false); setFichaD(n.ficha ?? null); corteMem.current = null;
     if (n.iman !== undefined) setIman(n.iman);
     if (n.nombre !== undefined) setNombre(n.nombre);
     setCambios(0); setGuardadoEn(0);
     if (n.encuadre) encuadrar(n.encuadre, false);
     pintar((v) => v + 1);
-    mira.poner({ els: n.els, i: 0, pila: hist.current.pila, base: Boolean(b), sel: n.sel ?? "", herr: h, tmp: null, bordes: [], calib: null, menu: false, tallas: false, ayuda: false, corte: null, ficha: null, imprime: null, medidas: MEDIDAS_BASE, quieto: true, ...(n.iman !== undefined ? { iman: n.iman } : {}), ...(n.nombre !== undefined ? { nombre: n.nombre } : {}) });
+    mira.poner({ els: n.els, i: 0, pila: hist.current.pila, base: Boolean(b), sel: n.sel ?? "", herr: h, tmp: null, bordes: [], calib: null, menu: false, tallas: false, ayuda: false, corte: null, ficha: null, imprime: null, copia: null, medidas: MEDIDAS_BASE, quieto: true, ...(n.iman !== undefined ? { iman: n.iman } : {}), ...(n.nombre !== undefined ? { nombre: n.nombre } : {}) });
   };
 
   // Los gestos leen lo último sin esperar a que React pinte: el estado y su copia cambian juntos
@@ -274,8 +280,9 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
   const suGrupo = (x: Trazo): Trazo[] => {
     if (!cerrado(x)) return [x];
     const g = gruposDe(ahora.current.els).grupos.find((q) => q[0].id === x.id || (x.k && q.some((e) => e.id === x.id)));
-    // Un molde base trae varios contornos por pieza (costura y corte): por cualquiera se agarra la pieza entera
-    return g ? [x, ...g.filter((e) => e.id !== x.id)] : [x];
+    // Un molde base trae varios contornos por pieza (costura y corte): por cualquiera se agarra la pieza entera. La foto de una prenda copiada va con su pieza
+    const foto = x.k ? ahora.current.els.filter((e) => e.t === "foto" && e.k === x.k) : [];
+    return [x, ...(g ? g.filter((e) => e.id !== x.id) : []), ...foto];
   };
   const quitar = () => { const a = ahora.current, x = a.els.find((y) => y.id === a.sel); if (x) { const fuera = new Set(suGrupo(x).map((q) => q.id)); fijar(a.els.filter((y) => !fuera.has(y.id))); setSel(""); } };
   const ponerMedida = (ancho: number | null, alto: number | null) => {
@@ -284,11 +291,17 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
     const n = new Map(grupoAMedida(suGrupo(x), ancho, alto).map((q) => [q.id, q]));
     fijar(a.els.map((y) => n.get(y.id) ?? y));
   };
-  const girarEspejo = (como: "espejo" | "girar") => {
+  const girarEspejo = async (como: "espejo" | "girar") => {
     const a = ahora.current, x = a.els.find((y) => y.id === a.sel);
     if (!x) return;
     const g = suGrupo(x), c = caja({ ...x, m: 0 }), eje: P = [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], n = new Map(g.map((q) => [q.id, { ...transformar(q, como, g.length > 1 ? eje : undefined), p: transformar(q, como, g.length > 1 ? eje : undefined).p.map(r1) }]));
-    fijar(a.els.map((y) => n.get(y.id) ?? y));
+    const fotos = g.filter((q) => q.t === "foto" && q.s);
+    if (fotos.length && x.t !== "foto") {
+      setTrabajo("ajuste");
+      try { const { ajustar } = await import("@/lib/taller/fotos"); for (const q of fotos) n.set(q.id, { ...n.get(q.id)!, s: (await ajustar(q.s!, como === "espejo" ? "voltear" : "girar")).src }); } catch {}
+      setTrabajo("");
+    }
+    fijar(ahora.current.els.map((y) => n.get(y.id) ?? y));
   };
   const hacerEditable = async () => {
     if (!base) return;
@@ -307,7 +320,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
   const duplicar = () => {
     const a = ahora.current, x = a.els.find((y) => y.id === a.sel);
     if (!x) return;
-    const g = suGrupo(x), k = lazoDe(g), suyos = new Set(g.map((q) => q.id)), c = caja({ ...x, m: 0 }), n = g.length > 1 ? copiaEn(g, [(c[0] + c[2]) / 2 + 15, (c[1] + c[3]) / 2 + 15]) : [transformar(x, "copiar")];
+    const g = suGrupo(x).filter((q) => q.t !== "foto" || q.id === x.id), k = lazoDe(g), suyos = new Set(g.map((q) => q.id)), c = caja({ ...x, m: 0 }), n = g.length > 1 ? copiaEn(g, [(c[0] + c[2]) / 2 + 15, (c[1] + c[3]) / 2 + 15]) : [transformar(x, "copiar")];
     fijar([...(k ? a.els.map((q) => (suyos.has(q.id) ? { ...q, k } : q)) : a.els), ...n]); setSel(n[0].id);
   };
   const cerrarPieza = () => {
@@ -362,6 +375,17 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
     }
     setTrabajo("");
   };
+  /** La prenda copiada entra a la derecha de lo que ya hay, para no caerle encima, y la mesa se acomoda a ella. */
+  const ponerPrenda = (n: Trazo[]) => {
+    const a = ahora.current, pieza = n.find((e) => e.t === "pieza")!, c = caja(pieza), otros = [...a.els.map(caja), ...(base ? [[0, 0, base.ancho, base.alto]] : [])], x0 = otros.length ? Math.max(...otros.map((q) => q[2])) + 60 : 0, y0 = otros.length ? Math.min(...otros.map((q) => q[1])) : 0, dx = Math.round(x0 - c[0]), dy = Math.round(y0 - c[1]);
+    fijar([...a.els, ...n.map((e) => ({ ...e, p: esCaja(e) ? [e.p[0] + dx, e.p[1] + dy, e.p[2], e.p[3]] : e.p.map((v, i) => r1(v + (i % 2 ? dy : dx))) }))]);
+    setSel(pieza.id); setHerr("mover"); tmpYa(null); setCopiando(false);
+    const w = c[2] - c[0], h = c[3] - c[1], m = Math.max(w, h) * 0.08;
+    // Sin animación: al elegirse sale la barra de la pieza, y el encuadre tiene que volver a calcularse con ella puesta
+    encuadrar([x0 - m, y0 - m, w + 2 * m, h + 2 * m], false);
+    setAviso({ error: false, texto: `Quedó a tamaño real: ${cm(w)} × ${cm(h)}. Es el contorno ya cosido: ponle margen antes de cortar.` });
+    mira.hito("copiar");
+  };
   const ponerSello = async () => {
     setTrabajo("sello");
     try {
@@ -409,7 +433,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
     sucioRef.current = !practica && cambios !== guardadoEn;
     mira.poner({ els, i: hist.current.i, pila: hist.current.pila, sel, herr, tmp, iman, nombre, base: Boolean(base), vista, tam, bordes, calib, menu, tallas, medidas, ayuda });
     teclas.current = (e) => {
-      if (escrito(e.target) || corte || ficha || papel) return;
+      if (escrito(e.target) || corte || ficha || papel || copiando) return;
       const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
       if (ctrl && k === "z") { e.preventDefault(); paso(e.shiftKey ? 1 : -1); }
       else if (ctrl && k === "y") { e.preventDefault(); paso(1); }
@@ -486,7 +510,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
       fijar([...a.els, n]); setSel(n.id); setHerr("mover");
       // El foco se pide al soltar: al tocar, el navegador todavía se lo lleva a la mesa
       window.addEventListener("pointerup", () => setTimeout(() => document.getElementById("d-nota")?.focus(), 30), { once: true });
-    } else if (a.herr === "borrar") { g.modo = "borrar"; const x = cerca(libre, 16, (q) => !q.fijo); if (x) elsYa(a.els.filter((y) => y.id !== x.id)); }
+    } else if (a.herr === "borrar") { g.modo = "borrar"; const x = cerca(libre, 16, (q) => !q.fijo); if (x) elsYa(sin(a.els, x)); }
     else if (a.herr === "curvar") {
       if (!elegido || elegido.t !== "pieza") return setHerr("mover");
       if (distancia(elegido, libre) > 30 / a.vista.k) { g.modo = ""; return setAviso({ error: true, texto: "Empieza a arrastrar sobre un lado de la pieza elegida." }); }
@@ -554,7 +578,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
     } else if (g.modo === "caja" && a.tmp) {
       const [x0, y0] = g.crudo[0], [x, y] = a.herr === "recortar" ? libre : pegado(libre);
       tmpYa({ ...a.tmp, p: a.tmp.t === "elipse" ? [Math.min(x0, x), Math.min(y0, y), Math.abs(x - x0), Math.abs(y - y0)] : [x0, y0, x, y0, x, y, x0, y] });
-    } else if (g.modo === "borrar") { const x = cerca(libre, 16, (q) => !q.fijo); if (x) elsYa(a.els.filter((y) => y.id !== x.id)); }
+    } else if (g.modo === "borrar") { const x = cerca(libre, 16, (q) => !q.fijo); if (x) elsYa(sin(a.els, x)); }
     else if (g.modo === "curvar" && g.antes) { const o = g.antes, n = curvarLado(o, lado.current, guiado(libre, 28)); elsYa(a.els.map((x) => (x.id === o.id ? n : x))); }
     else if (g.modo === "mover" && g.antes) {
       const o = g.antes, dx = libre[0] - g.crudo[0][0], dy = libre[1] - g.crudo[0][1];
@@ -716,7 +740,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
         <button type="button" data-guia="rehacer" className={CHICO} disabled={h.i >= h.pila.length - 1} onClick={() => paso(1)} title="Ctrl + Mayús + Z">Rehacer</button>
         <button type="button" data-guia="guardar" className={`${BOTON} ${sucio ? "bg-tiza text-black" : "border border-tiza/40"}`} disabled={ocupado} onClick={guardarDibujo}>{ocupado ? "Guardando…" : sucio ? "Guardar" : "Guardado"}</button>
         <button type="button" data-guia="exportar" className={`${BOTON} bg-rojo text-black`} aria-expanded={menu} disabled={trabajo === "exportar"} onClick={() => setMenu(!menu)}>{trabajo === "exportar" ? "Armando…" : "Exportar"}</button>
-        <button type="button" data-guia="ayuda" aria-expanded={ayuda} className={ayuda ? `${BOTON} bg-tiza text-black` : CHICO} onClick={() => { if (!corte && !ficha) setAyuda(!ayuda); }}>Ayuda</button>
+        <button type="button" data-guia="ayuda" aria-expanded={ayuda} className={ayuda ? `${BOTON} bg-tiza text-black` : CHICO} onClick={() => { if (!corte && !ficha && !papel && !copiando) setAyuda(!ayuda); }}>Ayuda</button>
         </div>
         {menu && (
           <div className="absolute right-3 top-full z-20 mt-1 flex w-72 flex-col border border-tiza/30 bg-noche shadow-xl">
@@ -735,6 +759,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
             <button key={k} type="button" data-guia={`h-${k}`} aria-pressed={herr === k} className={`${BOTON} ${herr === k ? "bg-rojo text-black" : "hover:bg-tiza/10"}`} onClick={() => elegir(k)}>{t}</button>
           ))}
           <span className="mx-1 w-px shrink-0 bg-tiza/20 lg:col-span-2 lg:mx-0 lg:my-1 lg:h-px lg:w-full" />
+          <button type="button" className={`${BOTON} border border-tiza/40 hover:bg-tiza/10 lg:col-span-2`} data-guia="copiar" title="De una foto de la prenda a su contorno a tamaño real" onClick={() => { setMenu(false); setAyuda(false); setCopiando(true); }}>Copiar una prenda</button>
           <button type="button" className={`${BOTON} border border-tiza/40 hover:bg-tiza/10`} data-guia="foto" disabled={trabajo === "foto"} onClick={() => archivo.current?.click()}>{trabajo === "foto" ? "Abriendo…" : "Traer foto"}</button>
           <button type="button" className={`${BOTON} border border-tiza/40 hover:bg-tiza/10`} data-guia="sello" disabled={trabajo === "sello"} onClick={ponerSello}>Sello MM</button>
           <button type="button" className={`${BOTON} border border-tiza/40 hover:bg-tiza/10 lg:col-span-2`} data-guia="etiqueta" onClick={ponerEtiqueta}>Etiqueta de pieza</button>
@@ -899,6 +924,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
         </div>
       </div>
       {ficha && <Ficha datos={fichaD ?? FICHA_VACIA} cambiar={(d) => { setFichaD(d); setCambios((n) => n + 1); }} nombre={nombre.trim() || "Dibujo"} molde={componer(nombre.trim() || "Dibujo", base, els.filter((e) => e.t !== "foto"))} cerrar={() => setFicha(false)} />}
+      {copiando && <Copiar practica={practica} deLaMesa={(elegido?.t === "foto" ? elegido : els.filter((e) => e.t === "foto" && !e.k).at(-1))?.s} cerrar={() => setCopiando(false)} poner={ponerPrenda} />}
       {papel && <Imprimir nombre={nombre.trim() || "Dibujo"} base={base} els={els} practica={practica} hecho={() => mira.hito("exportar")} cerrar={() => setPapel(false)} />}
       {corte && <Corte fuentes={corte} nombre={nombre.trim() || "Dibujo"} cerrar={() => setCorte(null)} practica={practica} memoria={corteMem.current} recordar={(m) => (corteMem.current = m)} />}
       {borrador && (

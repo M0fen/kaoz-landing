@@ -1,0 +1,7 @@
+Lo que usa el quitafondos del Taller Doble Eme:
+
+- Modelo u2netp.onnx: U²-Net (versión pequeña), de Xuebin Qin y otros. Licencia Apache 2.0.
+  https://github.com/xuebinqin/U-2-Net
+  Es el mismo modelo con los pesos guardados en 16 bits.
+- ort.wasm.bundle.min.mjs y ort-wasm-simd-threaded.wasm: ONNX Runtime Web 1.31.1, de Microsoft. Licencia MIT.
+  https://github.com/microsoft/onnxruntime

@@ -10,6 +10,7 @@ import { useDoc } from "./useDoc";
 const fecha = (iso: string) => (iso ? new Date(iso).toLocaleDateString("es-CO", { dateStyle: "medium", timeZone: "America/Bogota" }) : "");
 const PUERTAS = [
   ["/admin/taller/mesa", "Mesa de dibujo", "Dibuja a tamaño real, calca tus fotos a escala, arma piezas con margen de costura y exporta."],
+  ["/admin/taller/mesa?copiar=1", "Copiar una prenda", "Tómale una foto con una hoja carta al lado y sale su contorno a tamaño real, sin el fondo."],
   ["/admin/taller/medidas", "Medidas", "Guarda las medidas de cada persona para sacar sus moldes."],
   ["/admin/taller/pava", "Pava Desfase", "La pava de ala en espiral, con vista 3D y moldes."],
 ];
@@ -26,10 +27,10 @@ export function Inicio({ doc: inicial, nube }: { doc: Doc; nube: boolean }) {
       <Link href="/admin" className="enlace inline-flex min-h-11 items-center text-[15px] font-medium">Volver al panel</Link>
       <Image src="/marca/mark-blanco.svg" alt="Doble Eme" width={118} height={80} unoptimized className="mt-6" />
       <h1 className="gotica mt-4 text-6xl md:text-7xl">Taller Doble Eme</h1>
-      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-tiza/85">Tu mesa de trabajo, Eme: saca un molde base a la medida, dibuja o calca encima y llévatelo a tamaño real.</p>
+      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-tiza/85">Tu mesa de trabajo, Eme: saca un molde base a la medida o copia una prenda que ya tienes, dibuja encima y llévatelo a tamaño real.</p>
       <AlCurso />
 
-      <div className="mt-10 grid gap-4 md:grid-cols-3">
+      <div className="mt-10 grid gap-4 md:grid-cols-2">
         {PUERTAS.map(([href, titulo, texto]) => (
           <Link key={href} href={href} className="block bg-rojo p-6 text-black transition-colors hover:bg-[#ff3a42]">
             <h2 className="gotica text-4xl">{titulo}</h2>

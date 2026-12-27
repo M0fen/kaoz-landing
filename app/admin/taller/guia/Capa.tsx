@@ -15,7 +15,7 @@ export const Capa = memo(function Capa({ els, sel = "" }: { els: Trazo[]; sel?: 
         const s = e.id === sel;
         if (e.t === "foto") return (
           <g key={e.id}>
-            <image href={e.s} x={e.p[0]} y={e.p[1]} width={e.p[2]} height={e.p[3]} opacity={e.o ?? 1} preserveAspectRatio="none" />
+            <image href={e.s} x={e.p[0]} y={e.p[1]} width={e.p[2]} height={e.p[3]} opacity={e.o ?? 1} preserveAspectRatio="none" style={e.k ? { mixBlendMode: "multiply" } : undefined} />
             {s && <rect x={e.p[0]} y={e.p[1]} width={e.p[2]} height={e.p[3]} stroke="#ee1c25" strokeWidth={2} strokeDasharray={e.fijo ? "6 4" : undefined} vectorEffect="non-scaling-stroke" />}
           </g>
         );

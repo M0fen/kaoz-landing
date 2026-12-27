@@ -59,6 +59,7 @@ export function pistaDe(p: Paso, f: Foto, a: Foto): Pista {
   if (f.corte && p.en !== "corte") return { senala: "c-cerrar", di: "Vuelve a la mesa." };
   if (f.ficha && p.en !== "ficha") return { senala: "f-cerrar", di: "Vuelve a la mesa." };
   if (f.imprime && p.en !== "imprime") return { senala: "i-cerrar", di: "Vuelve a la mesa." };
+  if (f.copia) return p.en === "copia" || p.copia ? p.pista(f, a) : { senala: "p-cerrar", di: "Vuelve a la mesa." };
   if (p.en === "corte" && f.corte) return f.corte.n > 0 && f.corte.cant.every((c) => !c) ? { senala: "c-mas-1", di: "No quedó ninguna pieza en la tela. Suma una." } : p.pista(f, a);
   if (p.en === "ficha" && f.ficha) return p.pista(f, a);
   if (p.en === "imprime" && f.imprime) return f.imprime.papel !== "carta" ? { senala: "i-carta", di: "Vuelve a poner papel carta." } : p.pista(f, a);
@@ -71,7 +72,7 @@ export function pistaDe(p: Paso, f: Foto, a: Foto): Pista {
   if (otro) return arregla(otro);
   // En un paso que moldea de una sola vez, la pieza está como estaba o ya quedó bien: cualquier otra cosa se deshace
   if (p.moldea === true && a.els.some((e) => { const x = f.els.find((y) => y.id === e.id); return cerrado(e) && x && !mismaForma(x, e); })) return arregla("Así no era.");
-  if (p.en) return p.en === "corte" ? { senala: "corte", di: "Abre el Plano de corte." } : p.en === "ficha" ? { senala: "ficha", di: "Abre la Ficha técnica." } : f.menu ? { senala: "e-papel", di: "Elige «Imprimir a tamaño real»." } : { senala: "exportar", di: "Toca Exportar." };
+  if (p.en) return p.en === "corte" ? { senala: "corte", di: "Abre el Plano de corte." } : p.en === "ficha" ? { senala: "ficha", di: "Abre la Ficha técnica." } : p.en === "copia" ? { senala: "copiar", di: "Abre «Copiar una prenda»." } : f.menu ? { senala: "e-papel", di: "Elige «Imprimir a tamaño real»." } : { senala: "exportar", di: "Toca Exportar." };
   const q = p.pista(f, a);
   // Deshacer sirve mientras haya algo de este paso que deshacer; si no, se empieza limpio
   if (q.senala === "deshacer" && !p.deshace && !f.tmp && (inicio >= 0 ? adelante <= 0 : f.i === 0)) return { senala: "g-repetir", di: "Repite este paso para empezar limpio." };
@@ -665,6 +666,49 @@ export const LECCIONES: Leccion[] = [
     ],
   },
   {
+    id: "prenda", extra: true, titulo: "Copiar una prenda", que: "De la foto de una prenda sacas su pieza, a tamaño real.",
+    sabes: ["Tomar una foto que se pueda medir", "Corregir el borde con una raya", "Sacar la pieza entera o solo media, para el doblez"],
+    dibujo: () => [{ id: "f", t: "foto", c: NEGRO, s: FALDA_FOTO, p: [0, 0, 320, 240] }, { ...pieza("c", CONTORNO), c: "#ffffff", w: 3 }],
+    pasos: [
+      {
+        id: "abrir", nueva: true, en: "copia", di: "Toca «Copiar una prenda».", nota: "Saca el contorno de una prenda que ya existe.",
+        arranque: () => ({ els: [], herr: "mover", iman: false, nombre: "Práctica", encuadre: [-60, -40, 720, 680] }), pista: () => ({}), listo: (f) => Boolean(f.copia), bien: "Aquí empieza con una foto.",
+      },
+      {
+        id: "foto", nueva: true, en: "copia", di: "Toca «Usar la foto de práctica».", nota: "Con las tuyas: la prenda extendida, una hoja carta al lado y la cámara justo encima.",
+        pista: (f) => copiando(f, {}), listo: (f) => Boolean(f.copia?.lista), bien: "Quitó el piso y, con la hoja, midió la falda.",
+      },
+      {
+        id: "quitar", nueva: true, en: "copia", di: "Se coló una cinta negra. Toca Quitar y ráyala a lo largo.", nota: "No tienes que ser exacta: la raya se va sola hasta el borde.",
+        pista: (f) => copiando(f, { limpia: true }), listo: (f) => Boolean(f.copia?.lista) && sinCinta(f), bien: "Quedó solo la falda.",
+      },
+      {
+        id: "parejo", nueva: true, en: "copia", di: "Marca «Emparejar los dos lados».", nota: "En el piso ninguna prenda queda derecha del todo.",
+        pista: (f) => copiando(f, { limpia: true, parejo: true }), listo: (f) => sinCinta(f) && Boolean(f.copia?.parejo), bien: "Los dos costados quedaron iguales.",
+      },
+      {
+        id: "cinta", nueva: true, en: "copia", calma: 700, di: "Mediste la de verdad y dio 59 de ancho. Escríbelo en Ancho.", nota: "Si la foto y tu cinta no dicen lo mismo, manda la cinta.",
+        pista: (f) => copiando(f, { limpia: true, parejo: true, ancho: 590 }), listo: (f) => sinCinta(f) && casi(f.copia?.ancho ?? 0, 590, 0.6), bien: (f) => `Queda de ${cm(f.copia!.ancho)} × ${cm(f.copia!.alto)}.`,
+      },
+      {
+        id: "poner", nueva: true, en: "copia", di: "Toca «Poner en la mesa».", pista: (f) => copiando(f, { limpia: true, parejo: true, ancho: 590, poner: true }),
+        listo: (f) => !f.copia && Boolean(ultima(f)?.k) && casi(dims(ultima(f)!)[0], 590, 14), bien: "Ya es una pieza: se mueve, se curva y se mide como las demás.",
+      },
+      {
+        id: "margen", di: "Salió el contorno ya cosido. Ponle 1 cm de margen.", nota: "Es lo que se te va en la costura al volver a hacerla.",
+        pista: (f) => opcion(f, ultima(f), "margen", { elige: ["10", "1,0 cm"] }), listo: (f) => ultima(f)?.m === 10, bien: "Lista para cortar.",
+      },
+      {
+        id: "media", reto: true, copia: true, nace: true, moldea: "varias", di: "Sácala otra vez, pero solo la mitad, para cortar al doblez.", nota: "Con la misma foto de práctica, y otra vez con 1 cm de margen.",
+        arranque: () => ({ els: [], herr: "mover", iman: false, nombre: "Práctica", encuadre: [-60, -40, 720, 680] }),
+        criterios: [["Sin la cinta negra", (f) => (f.copia ? sinCinta(f) : esMedia(f) || esEntera(f))], ["Solo la mitad", (f) => (f.copia ? f.copia.mitad : esMedia(f))], ["En la mesa, con 1 cm de margen", (f) => !f.copia && esMedia(f) && ultima(f)!.m === 10]],
+        listo: (f) => !f.copia && esMedia(f) && ultima(f)!.m === 10,
+        pista: (f) => (f.copia ? copiando(f, { limpia: true, mitad: true, poner: true }) : !ultima(f) ? { senala: "copiar" } : esMedia(f) ? opcion(f, ultima(f), "margen", { elige: ["10", "1,0 cm"] }) : { senala: "deshacer", di: "Esa no era. Toca Deshacer y vuelve a sacarla." }),
+        error: (f) => (f.copia || !ultima(f) || esMedia(f) ? null : esEntera(f) ? "Quedó entera: faltó marcar «Solo la mitad». Deshaz y vuelve a sacarla." : "Quedó con la cinta o le falta un pedazo. Deshaz y vuelve a sacarla."), bien: "Media falda, lista para cortar al doblez.",
+      },
+    ],
+  },
+  {
     id: "base", extra: true, titulo: "Cambiar un molde base", que: "Vuelves editable una falda lápiz y la alargas.",
     sabes: ["Volver piezas un molde base", "Mover una pieza con sus marcas", "Alargarla sin dibujar"],
     dibujo: () => [pieza("e", [[12, 0], [108, -10], [122, 80], [128, 300], [128, 640], [0, 640], [0, 380], [12, 360]]), pieza("d", [[190, 0], [276, -10], [292, 90], [300, 300], [300, 640], [190, 640]]), { id: "f1", t: "linea", c: ROJO, w: 3, g: true, p: [190, 740, 300, 740] }, { id: "f2", t: "linea", c: ROJO, w: 3, g: true, p: [190, 640, 190, 740] }, { id: "f3", t: "linea", c: ROJO, w: 3, g: true, p: [300, 640, 300, 740] }], pasos: [
@@ -754,6 +798,31 @@ export function alrededor(els: Trazo[]): [number, number, number, number] {
 function laElegida(f: Foto, a: Foto): Trazo { const s = elDe(a, f.sel), o = elDe(a, a.sel); return s && cerrado(s) && (!o || grupoDe(a.els, o).some((x) => x.id === s.id)) ? s : o ?? mayor(a.els)!; }
 /** Las piezas de la mesa contando cada grupo una vez (los moldes base traen su margen como otro contorno). */
 function cabezas(f: Foto): Trazo[] { const g = new Map<string, Trazo>(); for (const e of piezas(f.els)) { const c = grupoDe(f.els, e)[0]; g.set(c.id, c); } return [...g.values()]; }
+
+// ---------- La falda de práctica que se copia: una foto de 1600 × 1200 con una cinta que se asoma ----------
+export const FALDA_FOTO = "/taller/tutorial/falda-foto.jpg";
+/** Su contorno, para una foto de 320 × 240. */
+export const CONTORNO: P[] = [[57.9, 27.8], [89.9, 32.9], [116.9, 35.2], [147.5, 35.6], [174.6, 33.8], [189, 101.6], [200.5, 199.7], [180.3, 204.3], [159.9, 207.2], [139.1, 208.7], [115.1, 208.9], [89.3, 208.1], [64.9, 205.7], [42, 201.6], [23.7, 196.9], [40.1, 96.1], [44.8, 75.3]];
+const CINTA: P[] = [[912, 201], [986, 198.5], [1048, 192], [1112, 177]], PARTE = 0.3424;
+const sinCinta = (f: Foto) => Boolean(f.copia) && Math.abs(f.copia!.area - PARTE) < 0.0034;
+const esMedia = (f: Foto) => { const e = ultima(f); return Boolean(e) && casi(dims(e!)[0], 296, 9) && casi(dims(e!)[1], 586, 16); };
+const esEntera = (f: Foto) => { const e = ultima(f); return Boolean(e) && casi(dims(e!)[0], 592, 14) && casi(dims(e!)[1], 586, 16); };
+/** Lo que sigue dentro de la pantalla de copiar para llegar a lo pedido, desde donde esté. */
+function copiando(f: Foto, quiere: { limpia?: boolean; parejo?: boolean; mitad?: boolean; ancho?: number; poner?: boolean }): Pista {
+  const c = f.copia!;
+  if (!c.foto) return { senala: "p-practica" };
+  if (!c.lista) return { di: "Buscando la hoja y siguiendo el borde…" };
+  if (quiere.limpia && !sinCinta(f)) {
+    if (c.area < PARTE) return c.retoques ? { senala: "p-deshacer", di: "Se fue un pedazo de la falda. Toca Deshacer." } : { senala: "p-agregar" };
+    if (c.herr !== "quitar") return { senala: "p-quitar" };
+    return CINTA.every(([x, y]) => { const X = c.vista.x + x * c.vista.k, Y = c.vista.y + y * c.vista.k; return X > 8 && Y > 8 && X < c.tam[0] - 8 && Y < c.tam[1] - 8; }) ? { gesto: { t: "foto", q: CINTA } } : { senala: "p-todo", di: "La cinta quedó fuera de la vista. Toca Ver todo." };
+  }
+  if (quiere.mitad && !c.mitad) return { senala: "p-mitad" };
+  if (quiere.parejo && c.mitad) return { senala: "p-mitad", di: "Esta vez va entera: quita «Solo la mitad»." };
+  if (quiere.parejo && !c.parejo) return { senala: "p-parejo" };
+  if (quiere.ancho && !casi(c.ancho, quiere.ancho, 0.6)) return { senala: "p-ancho", escribe: cm(quiere.ancho) };
+  return quiere.poner ? { senala: "p-poner" } : {};
+}
 
 // ---------- La foto de práctica: un bolsillo de 15 × 17 con una regla al lado ----------
 const ESQUINAS: P[] = [[45, 20], [195, 20], [195, 160], [120, 190], [45, 160]];

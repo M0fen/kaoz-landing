@@ -9,7 +9,9 @@ export type Gesto =
   | { t: "traza"; q: P[] }
   | { t: "dedos"; n: 2 | 3; que: "toca" | "abre" }
   | { t: "rueda" }
-  | { t: "plano"; de: P; a: P };
+  | { t: "plano"; de: P; a: P }
+  /** Una raya sobre la foto que se está copiando, en píxeles de esa foto. */
+  | { t: "foto"; q: P[] };
 
 /** Lo siguiente que hay que hacer, sea cual sea el estado en que esté la mesa. */
 export type Pista = {
@@ -52,8 +54,10 @@ export type Paso = {
   reto?: boolean;
   criterios?: [string, Prueba][];
   pregunta?: (f: Foto, a: Foto) => Opcion[];
-  /** Pasa dentro del plano de corte, de la ficha o de la pantalla de imprimir. */
-  en?: "corte" | "ficha" | "imprime";
+  /** Pasa dentro del plano de corte, de la ficha, de la pantalla de imprimir o de la de copiar una prenda. */
+  en?: "corte" | "ficha" | "imprime" | "copia";
+  /** Un reto que empieza en la mesa, pasa por la pantalla de copiar y termina en la mesa. */
+  copia?: boolean;
   /** En este paso es normal deshacer, quitar piezas o cambiarles la forma. */
   deshace?: boolean;
   quita?: boolean;
