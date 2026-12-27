@@ -1,13 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { TALLAS, medidasDe, type Diseno, type Doc, type Guardado, type Molde, type Opcion } from "@/lib/taller/datos";
-import { hojasDe } from "@/lib/taller/pdf";
+import { TALLAS, medidasDe, type Diseno, type Doc, type Guardado, type Molde, type Opcion, type Trazo } from "@/lib/taller/datos";
 import { llevarALaMesa, opcionesBase, trazar } from "@/lib/taller/trazar";
 import { useDoc } from "../../useDoc";
 
+const Imprimir = dynamic(() => import("../../Imprimir"), { ssr: false });
+const SIN_TRAZOS: Trazo[] = [];
 const SEGUNDO = "inline-flex min-h-[3.25rem] cursor-pointer items-center justify-center border border-tiza/40 px-6 text-[15px] font-semibold hover:border-tiza disabled:opacity-60";
 const num = (x: number, d = 0) => x.toFixed(d).replace(".", ",");
 
@@ -42,7 +44,7 @@ function Control({ o, valor, cambiar }: { o: Opcion; valor: number | boolean | s
 }
 
 export function MoldeBase({ diseno: d, doc: docInicial, nube, abrir }: { diseno: Diseno; doc: Doc; nube: boolean; abrir: string }) {
-  const { doc, guardar, aviso, setAviso, ocupado } = useDoc(docInicial, nube);
+  const { doc, guardar, aviso, ocupado } = useDoc(docInicial, nube);
   const ruta = useRouter();
   const previo = docInicial.disenos.find((g) => g.id === abrir && g.diseno === d.id);
   const [quien, setQuien] = useState(previo?.perfil || docInicial.perfiles[0]?.id || "f36");
@@ -52,7 +54,7 @@ export function MoldeBase({ diseno: d, doc: docInicial, nube, abrir }: { diseno:
   const [nombre, setNombre] = useState(previo?.nombre ?? d.nombre);
   const [molde, setMolde] = useState<Molde | null>(null);
   const [falla, setFalla] = useState("");
-  const [bajando, setBajando] = useState("");
+  const [papel, setPapel] = useState(false);
   const persona = useMemo(() => medidasDe(doc, quien), [doc, quien]);
 
   useEffect(() => {
@@ -68,24 +70,13 @@ export function MoldeBase({ diseno: d, doc: docInicial, nube, abrir }: { diseno:
   const url = useMemo(() => (molde ? URL.createObjectURL(new Blob([molde.svg], { type: "image/svg+xml" })) : ""), [molde]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
-  const bajar = async (formato: "carta" | "plotter") => {
-    if (!molde) return;
-    setBajando(formato);
-    try {
-      const { descargarMolde } = await import("@/lib/taller/pdf");
-      await descargarMolde({ ...molde, nombre: `${nombre.trim() || d.nombre}, ${persona.nombre}` }, formato);
-    } catch {
-      setAviso({ error: true, texto: "No se pudo armar el PDF. Intenta de nuevo." });
-    }
-    setBajando("");
-  };
   const guardarDiseno = () => {
     const limpio = nombre.trim().slice(0, 40) || d.nombre;
     const g: Guardado = { id: previo?.id ?? String(Date.now()), nombre: limpio, diseno: d.id, perfil: quien, o: opciones, sa, fecha: new Date().toISOString() };
     guardar({ ...doc, disenos: [g, ...doc.disenos.filter((x) => x.id !== g.id)] }, `Guardado «${limpio}».`);
   };
 
-  const grupos = [...new Set(d.opciones.map((o) => o.g))], hojas = molde ? hojasDe(molde) : [0, 0];
+  const grupos = [...new Set(d.opciones.map((o) => o.g))];
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-10 md:pt-16">
       <Link href="/admin/taller" className="enlace inline-flex min-h-11 items-center text-[15px] font-medium">Volver al taller</Link>
@@ -104,11 +95,10 @@ export function MoldeBase({ diseno: d, doc: docInicial, nube, abrir }: { diseno:
           </div>
           <div className="order-3">
             <p role="status" className={`mt-3 min-h-6 text-[15px] ${falla ? "text-rojo" : "text-humo"}`}>
-              {falla || (molde ? `A tamaño real mide ${num(molde.ancho / 10)} × ${num(molde.alto / 10)} cm y cabe en ${hojas[0] * hojas[1]} hojas carta o menos.` : "")}
+              {falla || (molde ? `A tamaño real mide ${num(molde.ancho / 10)} × ${num(molde.alto / 10)} cm.` : "")}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              <button type="button" className="boton-claro cursor-pointer disabled:opacity-60" disabled={!molde || Boolean(bajando)} onClick={() => bajar("carta")}>{bajando === "carta" ? "Armando el PDF…" : "Descargar en hojas carta"}</button>
-              <button type="button" className={SEGUNDO} disabled={!molde || Boolean(bajando)} onClick={() => bajar("plotter")}>{bajando === "plotter" ? "Armando el PDF…" : "Para plotter"}</button>
+              <button type="button" className="boton-claro cursor-pointer disabled:opacity-60" disabled={!molde} onClick={() => setPapel(true)}>Imprimir a tamaño real</button>
               <button type="button" className={SEGUNDO} disabled={!molde} onClick={() => { if (molde && llevarALaMesa(molde)) ruta.push("/admin/taller/mesa?base=1"); }}>Dibujar encima</button>
             </div>
             <div className="mt-8 flex flex-wrap items-end gap-3 border-t border-tiza/20 pt-6">
@@ -152,6 +142,7 @@ export function MoldeBase({ diseno: d, doc: docInicial, nube, abrir }: { diseno:
           <button type="button" className="enlace mt-4 inline-flex min-h-11 cursor-pointer items-center text-[15px] font-medium" onClick={() => setOpciones(opcionesBase(d))}>Volver a las opciones de base</button>
         </div>
       </div>
+      {papel && molde && <Imprimir nombre={`${nombre.trim() || d.nombre}, ${persona.nombre}`} base={molde} els={SIN_TRAZOS} volver="Volver al molde" cerrar={() => setPapel(false)} />}
     </main>
   );
 }

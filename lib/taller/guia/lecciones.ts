@@ -58,8 +58,10 @@ export const quedo = (p: Paso, f: Foto, a: Foto): boolean => p.listo(f, a) && (B
 export function pistaDe(p: Paso, f: Foto, a: Foto): Pista {
   if (f.corte && p.en !== "corte") return { senala: "c-cerrar", di: "Vuelve a la mesa." };
   if (f.ficha && p.en !== "ficha") return { senala: "f-cerrar", di: "Vuelve a la mesa." };
+  if (f.imprime && p.en !== "imprime") return { senala: "i-cerrar", di: "Vuelve a la mesa." };
   if (p.en === "corte" && f.corte) return f.corte.n > 0 && f.corte.cant.every((c) => !c) ? { senala: "c-mas-1", di: "No quedó ninguna pieza en la tela. Suma una." } : p.pista(f, a);
   if (p.en === "ficha" && f.ficha) return p.pista(f, a);
+  if (p.en === "imprime" && f.imprime) return f.imprime.papel !== "carta" ? { senala: "i-carta", di: "Vuelve a poner papel carta." } : p.pista(f, a);
   if (f.ayuda) return { senala: "ayuda-cerrar", di: "Cierra la ayuda para seguir." };
   // En qué punto del historial empezó el paso. Si deshizo de más y siguió por otro lado, ese punto ya no existe
   const inicio = f.pila.lastIndexOf(a.els), adelante = inicio >= 0 ? f.i - inicio : 0;
@@ -69,7 +71,7 @@ export function pistaDe(p: Paso, f: Foto, a: Foto): Pista {
   if (otro) return arregla(otro);
   // En un paso que moldea de una sola vez, la pieza está como estaba o ya quedó bien: cualquier otra cosa se deshace
   if (p.moldea === true && a.els.some((e) => { const x = f.els.find((y) => y.id === e.id); return cerrado(e) && x && !mismaForma(x, e); })) return arregla("Así no era.");
-  if (p.en) return p.en === "corte" ? { senala: "corte", di: "Abre el Plano de corte." } : { senala: "ficha", di: "Abre la Ficha técnica." };
+  if (p.en) return p.en === "corte" ? { senala: "corte", di: "Abre el Plano de corte." } : p.en === "ficha" ? { senala: "ficha", di: "Abre la Ficha técnica." } : f.menu ? { senala: "e-papel", di: "Elige «Imprimir a tamaño real»." } : { senala: "exportar", di: "Toca Exportar." };
   const q = p.pista(f, a);
   // Deshacer sirve mientras haya algo de este paso que deshacer; si no, se empieza limpio
   if (q.senala === "deshacer" && !p.deshace && !f.tmp && (inicio >= 0 ? adelante <= 0 : f.i === 0)) return { senala: "g-repetir", di: "Repite este paso para empezar limpio." };
@@ -322,13 +324,13 @@ export function soloUno(cual: keyof typeof COLOR): Paso {
 }
 /** La impresora cambió la escala: cuánto cambia la prenda. */
 export function escalaMal(mm: number): Paso {
-  const da = (96 * mm) / 50, al = (96 * 50) / mm, tres = [da, 96, al].sort((x, y) => x - y);
+  const da = (96 * mm) / 100, al = (96 * 100) / mm, tres = [da, 96, al].sort((x, y) => x - y);
   return {
-    id: "escala", reto: true, di: `El cuadro de prueba te midió ${cm(mm)} cm en vez de 5. ¿De cuánto sale una cadera de 96?`, nota: "Todo cambia en la misma proporción.", listo: () => false,
+    id: "escala", reto: true, di: `El cuadro de prueba te midió ${cm(mm)} cm en vez de 10. ¿De cuánto sale una cadera de 96?`, nota: "Todo cambia en la misma proporción.", listo: () => false,
     arranque: () => ({ els: falda(), herr: "mover", iman: false, encuadre: E_TODO }),
-    pista: () => ({ di: `Divide ${cm(mm)} entre 5 y multiplícalo por 96.` }),
-    pregunta: () => tres.map((v) => ({ t: `${cm(v * 10)} cm`, bien: v === da, di: v === 96 ? "Eso sería si el cuadro midiera 5 exactos." : "Al revés: si el cuadro sale más pequeño, la falda también." })),
-    bien: `${cm(da * 10)} cm. Por eso se imprime al 100 % y se mide el cuadro antes de cortar.`,
+    pista: () => ({ di: `Divide ${cm(mm)} entre 10 y multiplícalo por 96.` }),
+    pregunta: () => tres.map((v) => ({ t: `${cm(v * 10)} cm`, bien: v === da, di: v === 96 ? "Eso sería si el cuadro midiera 10 exactos." : "Al revés: si el cuadro sale más pequeño, la falda también." })),
+    bien: `${cm(da * 10)} cm. Por eso se mide el cuadro antes de cortar, y si no da, se corrige con la hoja de prueba.`,
   };
 }
 const TAPA: P[] = [[0, 0], [70, 0], [70, 50], [0, 90]];
@@ -636,18 +638,29 @@ export const LECCIONES: Leccion[] = [
     ],
   },
   {
-    id: "papel", titulo: "Al papel", que: "La guardas y la sacas en PDF a tamaño real.",
-    sabes: ["Guardar en tu taller", "Exportar en hojas carta", "Comprobar que imprimió a tamaño real"],
+    id: "papel", titulo: "Al papel", que: "La guardas y la imprimes sabiendo que sale de la medida.",
+    sabes: ["Guardar en tu taller", "Corregir lo que encoge tu impresora", "Comprobar un molde antes de cortar"],
     dibujo: enHojas,
     pasos: [
       { id: "nombre", nueva: true, calma: 1300, di: "Arriba, ponle nombre: Falda evasé.", arranque: () => ({ els: falda(), herr: "mover", iman: false, nombre: "Práctica", encuadre: E_TODO }), pista: () => ({ senala: "nombre", escribe: "Falda evasé" }), listo: (f) => f.nombre.trim().length > 2 && f.nombre.trim() !== "Práctica", bien: (f) => `Se llama «${f.nombre.trim()}».` },
       { id: "guardar", nueva: true, di: "Toca Guardar.", nota: "Queda en tu taller, en «Lo que has guardado».", pista: () => ({ senala: "guardar" }), listo: (f, a) => hizo(f, a, "guardar"), bien: "Guardada: es tuya." },
-      { id: "exportar", nueva: true, di: "Toca Exportar y elige PDF en hojas carta.", nota: "Para imprimir en casa y pegar.", pista: (f) => ({ senala: f.menu ? "e-carta" : "exportar" }), listo: (f, a) => hizo(f, a, "exportar"), bien: "El PDF está en tus descargas." },
+      { id: "imprimir", nueva: true, en: "imprime", di: "Toca Exportar y luego «Imprimir a tamaño real».", nota: "Se reparte sola en las hojas que menos gasten.", pista: () => ({ di: "Repartiendo la falda en hojas…" }), listo: (f) => Boolean(f.imprime?.hojas), bien: (f) => `Sale en ${f.imprime?.hojas ?? 0} hojas, con lo que mide cada lado.` },
       {
-        id: "cuadro", reto: true, di: "Imprimes la primera hoja y el cuadro de prueba mide 4,8 cm, no 5. ¿Qué haces?", nota: "Toda la impresión salió en esa misma proporción.", listo: () => false,
-        pista: () => ({ di: "4,8 de 5 es 4 % menos. En una cadera de 96, son casi 4 cm." }),
-        pregunta: () => [{ t: "Corto así", di: "La falda saldría 4 % más pequeña: la cadera de 96 quedaría en 92." }, { t: "Imprimo al 100 %", bien: true }, { t: "Subo el margen", di: "El margen no arregla la talla: la pieza seguiría encogida." }],
-        bien: "Al 100 % y sin «ajustar a la página». Así 96 sigue siendo 96.",
+        id: "prueba", nueva: true, en: "imprime", di: "Haz de cuenta que la hoja de prueba te midió 14,4 y 19,2. Escríbelos y toca Corregir.", nota: "Debían dar 15 y 20: esa impresora encoge, y no avisa.",
+        pista: (f) => { const i = f.imprime!; return i.corrige ? { senala: "i-otra", di: "Esos números eran otros. Toca «Anotar otra medida»." } : !casi(i.x, 144, 0.6) ? { senala: "i-x", escribe: "14,4" } : !casi(i.y, 192, 0.6) ? { senala: "i-y", escribe: "19,2" } : { senala: "i-revisar" }; },
+        listo: (f) => Boolean(f.imprime?.corrige) && casi(f.imprime!.encoge, 96, 0.6), bien: "Encogía al 96 %. Desde ahora sus moldes salen compensados.",
+      },
+      { id: "bajar", nueva: true, en: "imprime", di: "Descarga las hojas.", nota: "Se imprime desde el mismo aparato con que hiciste la prueba.", pista: () => ({ senala: "i-bajar" }), listo: (f, a) => hizo(f, a, "exportar"), bien: "El PDF está en tus descargas." },
+      {
+        id: "comprobar", nueva: true, en: "imprime", calma: 700, di: "Ya pegada, la pretina te midió 75,1 en el papel. Toca su medida en el dibujo y escríbelo.", nota: "Así sabes si quedó a escala antes de cortar tela.",
+        pista: (f) => (casi(f.imprime!.marca, 750, 1) ? { senala: "i-mide", escribe: "75,1" } : { senala: "cota-3-750", di: "Toca 75,0 en la pretina, la pieza larga." }),
+        listo: (f) => casi(f.imprime?.marca ?? 0, 750, 1) && casi(f.imprime?.mide ?? 0, 751, 3), bien: "Un milímetro en 75 cm: está a escala.",
+      },
+      {
+        id: "cuadro", reto: true, di: "Otro día imprimes y el cuadro de 10 cm te mide 9,5. ¿Qué haces?", nota: "Todo el molde salió en esa misma proporción.", listo: () => false,
+        pista: () => ({ di: "9,5 de 10 es 5 % menos. En una cadera de 96, son casi 5 cm." }),
+        pregunta: () => [{ t: "Corto así", di: "La falda saldría 5 % más pequeña: la cadera de 96 quedaría en 91." }, { t: "Hago la hoja de prueba", bien: true }, { t: "Subo el margen", di: "El margen no arregla la talla: la pieza seguiría encogida." }],
+        bien: "Con lo que mida la prueba, el taller corrige el PDF y 96 vuelve a ser 96.",
       },
     ],
   },
@@ -767,7 +780,7 @@ export const EJERCICIOS: Ejercicio[] = [
   { id: "sobra", leccion: "revisar", hacer: () => cuantoSobra(uno([9, 12, 20, 24])) },
   { id: "tela", leccion: "tela", hacer: () => telaSuelta(uno([2, 3]), uno([110, 140, 150] as const)) },
   { id: "cuenta", leccion: "precio", hacer: () => cuenta(uno([1.2, 1.5, 0.8]), uno([19000, 24000, 32000]), uno([30000, 40000, 45000]), uno([60, 80, 100])) },
-  { id: "escala", leccion: "papel", hacer: () => escalaMal(uno([47, 48, 52, 53])) },
+  { id: "escala", leccion: "papel", hacer: () => escalaMal(uno([94, 95, 96, 104])) },
 ];
 /** Tres ejercicios de lo que ya aprendió, empezando por lo que hace más tiempo no practica. */
 export function armarRepaso(hechas: Record<string, number>, ejercicios: Record<string, number>): { ids: string[]; leccion: Leccion } {

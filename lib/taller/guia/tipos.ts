@@ -52,8 +52,8 @@ export type Paso = {
   reto?: boolean;
   criterios?: [string, Prueba][];
   pregunta?: (f: Foto, a: Foto) => Opcion[];
-  /** Pasa dentro del plano de corte o de la ficha. */
-  en?: "corte" | "ficha";
+  /** Pasa dentro del plano de corte, de la ficha o de la pantalla de imprimir. */
+  en?: "corte" | "ficha" | "imprime";
   /** En este paso es normal deshacer, quitar piezas o cambiarles la forma. */
   deshace?: boolean;
   quita?: boolean;

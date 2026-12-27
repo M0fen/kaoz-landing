@@ -11,7 +11,7 @@ import { Senales } from "./Senales";
 import "./guia.css";
 
 /** Pistas que son para arreglar algo: se leen siempre. */
-const DEVUELTAS = ["deshacer", "rehacer", "g-repetir", "c-cerrar", "f-cerrar", "cancelar", "corte", "ficha", "vertodo", "ayuda-cerrar"];
+const DEVUELTAS = ["deshacer", "rehacer", "g-repetir", "c-cerrar", "f-cerrar", "i-cerrar", "cancelar", "corte", "ficha", "vertodo", "ayuda-cerrar"];
 const B = "inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center px-4 text-[15px] font-semibold";
 
 /** La tira de la guía: una instrucción a la vez, arriba de la mesa. Las señales van encima de todo. */
@@ -21,7 +21,7 @@ export default function Guia({ id, cargar, encuadrar }: { id: string; cargar: (e
   useEffect(() => {
     mira.poner({ tactil: window.matchMedia("(pointer: coarse)").matches });
     motor.empezar({ cargar, encuadrar });
-    // El plano de corte y la ficha abren debajo de la tira
+    // El plano de corte, la ficha y la impresión abren debajo de la tira
     const el = tira.current!, raiz = el.parentElement!, ojo = new ResizeObserver(() => raiz.style.setProperty("--guia", `${el.offsetHeight - 7}px`));
     ojo.observe(el);
     if (window.location.hash === "#robot") Object.assign(window, { __guia: { motor, mira } });

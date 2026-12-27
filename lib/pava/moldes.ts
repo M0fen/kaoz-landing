@@ -2,7 +2,7 @@
 // La misma lista de trazos se pinta en pantalla (SVG) y en el PDF a tamaño real. Unidades: cm.
 import type { P2, Pava } from "./motor";
 
-export const HOJA = { ancho: 21.59, alto: 27.94, util: [19.6, 25.4] as P2 };
+const HOJA = { ancho: 21.59, alto: 27.94, util: [19.6, 25.4] as P2 };
 const [TW, TH] = HOJA.util;
 
 export type Estilo = "corte" | "costura" | "recorte" | "pespunte" | "doblez" | "fina" | "gruesa" | "guia" | "relleno";
@@ -166,7 +166,7 @@ export function piezas(H: Pava, nombre: string): Pieza[] {
 }
 
 /* ── Acomodo en hojas ─────────────────────────────────────────── */
-export type Pliego = { ancho: number; alto: number; cols: number; filas: number; trazos: Trazo[]; contornos: P2[][]; hojas: { col: number; fila: number; n: number }[] };
+export type Pliego = { ancho: number; alto: number; trazos: Trazo[] };
 
 const HOLGURA = 0.35;
 const caja = (pts: P2[]) => pts.reduce((c, p) => [Math.min(c[0], p[0]), Math.min(c[1], p[1]), Math.max(c[2], p[0]), Math.max(c[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]);
@@ -177,7 +177,7 @@ function dentro(l: P2[], p: P2) {
 }
 const ORDENES = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
 
-/** Prueba órdenes y giros y se queda con el acomodo que gasta menos hojas. `libre` = una sola hoja de plotter. */
+/** Prueba órdenes y giros y se queda con el acomodo que gasta menos hojas carta. `libre`: todo junto, para la mesa. */
 export function acomodar(ps: Pieza[], libre = false): Pliego {
   type Puesto = { i: number; g: number; x: number; y: number; w: number; h: number; llevar: (p: P2) => P2 };
   let mejor: { nota: number; cols: number; puestos: Puesto[]; alto: number; ancho: number } | null = null;
@@ -219,30 +219,12 @@ export function acomodar(ps: Pieza[], libre = false): Pliego {
   if (!mejor) throw new Error("Las piezas no caben en el pliego.");
   const { puestos } = mejor, cols = libre ? 1 : mejor.cols, filas = libre ? 1 : Math.ceil(mejor.alto / TH - 1e-6);
   const ancho = libre ? mejor.ancho + 1 : cols * TW, alto = libre ? mejor.alto + 1 : filas * TH;
-  const trazos: Trazo[] = [], contornos: P2[][] = [];
-  for (const q of puestos) {
-    contornos.push(ps[q.i].corte.map(q.llevar));
-    for (const t of ps[q.i].trazos) {
-      if (t.k === "linea") trazos.push({ ...t, pts: t.pts.map(q.llevar) });
-      else trazos.push({ ...t, p: q.llevar(t.p), ang: (t.ang ?? 0) + (q.g ? 90 : 0) });
-    }
+  const trazos: Trazo[] = [];
+  for (const q of puestos) for (const t of ps[q.i].trazos) {
+    if (t.k === "linea") trazos.push({ ...t, pts: t.pts.map(q.llevar) });
+    else trazos.push({ ...t, p: q.llevar(t.p), ang: (t.ang ?? 0) + (q.g ? 90 : 0) });
   }
-  const hojas: Pliego["hojas"] = [];
-  if (!libre) {
-    for (let f = filas - 1; f >= 0; f--) for (let c = 0; c < cols; c++) {
-      const usa = contornos.some((l) => l.some((p) => Math.floor(p[0] / TW) === c && Math.floor(p[1] / TH) === f) || dentro(l, [(c + 0.5) * TW, (f + 0.5) * TH]));
-      if (usa) hojas.push({ col: c, fila: f, n: hojas.length + 1 });
-    }
-    // Letras para casar cada hoja con su vecina
-    const hay = (c: number, f: number) => hojas.some((h) => h.col === c && h.fila === f);
-    let k = 0;
-    for (const h of hojas) for (const [dc, df] of [[1, 0], [0, -1]]) {
-      if (!hay(h.col + dc, h.fila + df)) continue;
-      const letra = "ABCDEFGHJKLMNPQRSTUVWYZ"[k++ % 23], m: P2 = dc ? [(h.col + 1) * TW, (h.fila + 0.5) * TH] : [(h.col + 0.5) * TW, h.fila * TH];
-      for (const s of [-1, 1]) trazos.push({ k: "texto", p: dc ? [m[0] + s * 0.45, m[1] - 0.12] : [m[0], m[1] + s * 0.45 - 0.12], t: letra, tam: 9, negrita: true, color: "gris", fondo: true });
-    }
-  }
-  return { ancho, alto, cols, filas, trazos, contornos, hojas };
+  return { ancho, alto, trazos };
 }
 
 /* ── La pava como un molde SVG en milímetros, para la mesa de dibujo ── */
@@ -250,8 +232,8 @@ const TINTA: Record<Estilo, string> = {
   corte: 'stroke="#111" stroke-width=".5"', costura: 'stroke="#111" stroke-width=".25" stroke-dasharray="2.5 1.5"', recorte: 'stroke="#c4161c" stroke-width=".35" stroke-dasharray="3 1.5"', pespunte: 'stroke="#aaa" stroke-width=".15"',
   doblez: 'stroke="#111" stroke-width=".3" stroke-dasharray=".8 1.4"', fina: 'stroke="#111" stroke-width=".25"', gruesa: 'stroke="#111" stroke-width=".45"', guia: 'stroke="#888" stroke-width=".15"', relleno: 'fill="#111" stroke="none"',
 };
-export function comoSvg(H: Pava, nombre: string) {
-  const pl = acomodar(piezas(H, nombre), true), k = 10, f = (p: P2) => `${(p[0] * k).toFixed(1)} ${((pl.alto - p[1]) * k).toFixed(1)}`;
+export function comoSvg(H: Pava, nombre: string, libre = true) {
+  const pl = acomodar(piezas(H, nombre), libre), k = 10, f = (p: P2) => `${(p[0] * k).toFixed(1)} ${((pl.alto - p[1]) * k).toFixed(1)}`;
   const cuerpo = pl.trazos.map((t) => {
     if (t.k === "linea") return `<path d="M${t.pts.map(f).join("L")}${t.cerrar ? "Z" : ""}" ${t.e === "relleno" ? "" : 'fill="none" '}${TINTA[t.e]}/>`;
     const x = t.p[0] * k, y = (pl.alto - t.p[1]) * k;

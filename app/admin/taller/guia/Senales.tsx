@@ -30,7 +30,7 @@ export function Senales({ e, f }: { e: Estado; f: Foto }) {
   const quieto = useQuieto(), p = e.pista, paso = e.leccion?.pasos[e.n], ver = e.fase === "paso" && e.muestra && f.quieto;
   const blanco = useCaja(ver ? p.senala : undefined, "siempre"), hoy = useCaja(ver && p.senala ? "g-puntada" : undefined), tira = useCaja(ver && p.senala ? "g-tira" : undefined);
   const lienzo = useCaja("lienzo"), enTela = ver && p.gesto?.t === "plano", plano = useCaja(enTela ? "c-plano" : undefined), agarre = useCaja(enTela ? "c-agarre" : undefined, "centro");
-  const sobre = lienzo && !f.corte && !f.ficha, v = f.vista;
+  const sobre = lienzo && !f.corte && !f.ficha && !f.imprime, v = f.vista;
   const px = ([x, y]: P): P => [(lienzo?.x ?? 0) + v.x + x * v.k, (lienzo?.y ?? 0) + v.y + y * v.k];
   const van = f.tmp?.t === "pieza" ? puntos({ ...f.tmp, t: "linea" }).length : 0, marcas = paso?.puntos, abierta = e.fase === "paso" && marcas && !(e.pista.senala === "deshacer" && !f.tmp);
   const g = p.gesto, enPlano = g?.t === "plano";

@@ -1,15 +1,20 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "react";
 import { BASE, construir, type P2, type Params, type Pava } from "@/lib/pava/motor";
 import { LIMITES, medidasValidas, versionesValidas, type Version } from "@/lib/pava/medidas";
-import { HOJA, acomodar, piezas, type Estilo, type Trazo } from "@/lib/pava/moldes";
+import { acomodar, piezas, type Estilo, type Trazo } from "@/lib/pava/moldes";
 import { useRouter } from "next/navigation";
 import { comoSvg } from "@/lib/pava/moldes";
 import { llevarALaMesa } from "@/lib/taller/trazar";
 import { guardarMoldes } from "../acciones";
+import type { Molde, Trazo as DeMesa } from "@/lib/taller/datos";
 import { Vista3D } from "./Vista3D";
+
+const Imprimir = dynamic(() => import("../Imprimir"), { ssr: false });
+const SIN_TRAZOS: DeMesa[] = [];
 
 const GRUPOS: { titulo: string; campos: [keyof Params, string, string][] }[] = [
   { titulo: "Cabeza", campos: [["cabeza", "Contorno de cabeza", "cm"]] },
@@ -37,7 +42,7 @@ const TRAZO: Record<Estilo, { stroke: string; w: number; dash?: string; fill?: s
 
 function Pliego({ pava, nombre }: { pava: Pava; nombre: string }) {
   const pl = useMemo(() => acomodar(piezas(pava, nombre)), [pava, nombre]);
-  const [TW, TH] = HOJA.util, y = (p: P2) => `${p[0].toFixed(2)} ${(pl.alto - p[1]).toFixed(2)}`;
+  const y = (p: P2) => `${p[0].toFixed(2)} ${(pl.alto - p[1]).toFixed(2)}`;
   const pinta = (t: Trazo, i: number) => {
     if (t.k === "linea") {
       const s = TRAZO[t.e];
@@ -52,19 +57,11 @@ function Pliego({ pava, nombre }: { pava: Pava; nombre: string }) {
   };
   return (
     <figure>
-      <svg viewBox={`0 0 ${pl.ancho} ${pl.alto}`} className="block w-full bg-white font-texto" role="img" aria-label="Moldes acomodados en hojas carta">
+      <svg viewBox={`0 0 ${pl.ancho} ${pl.alto}`} className="block w-full bg-white font-texto" role="img" aria-label="Los tres moldes de la pava">
         {pl.trazos.map(pinta)}
-        {pl.hojas.map((h) => (
-          <g key={h.n}>
-            <rect x={h.col * TW} y={pl.alto - (h.fila + 1) * TH} width={TW} height={TH} fill="none" stroke="#ee1c25" strokeWidth={0.05} strokeOpacity={0.55} />
-            <text x={h.col * TW + 0.4} y={pl.alto - (h.fila + 1) * TH + 1.5} fontSize={1.3} fontWeight={800} fill="#ee1c25" fillOpacity={0.75}>
-              {h.n}
-            </text>
-          </g>
-        ))}
       </svg>
       <figcaption className="mt-3 text-[15px] text-humo">
-        Sale en {pl.hojas.length} hojas carta, numeradas como se ven aquí. Línea continua: corte. Guiones: costura. Rojo: recorte del ala después de pespuntar.
+        Línea continua: corte. Guiones: costura. Rojo: recorte del ala después de pespuntar.
       </figcaption>
     </figure>
   );
@@ -77,7 +74,7 @@ export function Pava({ guardadas, nube }: { guardadas: Version[]; nube: boolean 
   const [nota, setNota] = useState("");
   const [aviso, setAviso] = useState<{ error: boolean; texto: string } | null>(null);
   const [ocupado, iniciar] = useTransition();
-  const [bajando, setBajando] = useState("");
+  const [papel, setPapel] = useState<Molde | null>(null);
   const lenta = useDeferredValue(pava);
   const ruta = useRouter();
 
@@ -86,7 +83,7 @@ export function Pava({ guardadas, nube }: { guardadas: Version[]; nube: boolean 
     if (nube) return;
     try {
       const v = versionesValidas(JSON.parse(localStorage.getItem(LOCAL) ?? "[]"));
-      if (v.length) setVersiones(v);
+      if (v.length) queueMicrotask(() => setVersiones(v));
     } catch {}
   }, [nube]);
 
@@ -135,17 +132,6 @@ export function Pava({ guardadas, nube }: { guardadas: Version[]; nube: boolean 
     setNota("");
   };
 
-  const bajar = async (formato: "carta" | "plotter") => {
-    setBajando(formato);
-    try {
-      const { descargar } = await import("@/lib/pava/pdf");
-      await descargar(pava, nombre.trim() || "Desfase", formato);
-    } catch {
-      setAviso({ error: true, texto: "No se pudo armar el PDF. Intenta de nuevo." });
-    }
-    setBajando("");
-  };
-
   const m = pava.medidas;
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-10 md:pt-16">
@@ -178,11 +164,8 @@ export function Pava({ guardadas, nube }: { guardadas: Version[]; nube: boolean 
             ))}
           </dl>
           <div className="mt-6 flex flex-wrap gap-3">
-            <button type="button" className="boton-claro cursor-pointer disabled:opacity-60" disabled={Boolean(bajando)} onClick={() => bajar("carta")}>
-              {bajando === "carta" ? "Armando el PDF…" : "Descargar en hojas carta"}
-            </button>
-            <button type="button" className="inline-flex min-h-[3.25rem] cursor-pointer items-center border border-tiza/40 px-7 text-[15px] font-semibold hover:border-tiza disabled:opacity-60" disabled={Boolean(bajando)} onClick={() => bajar("plotter")}>
-              {bajando === "plotter" ? "Armando el PDF…" : "Descargar para plotter"}
+            <button type="button" className="boton-claro cursor-pointer" onClick={() => setPapel(comoSvg(pava, nombre.trim() || "Desfase", false))}>
+              Imprimir a tamaño real
             </button>
             <button type="button" className="inline-flex min-h-[3.25rem] cursor-pointer items-center border border-tiza/40 px-7 text-[15px] font-semibold hover:border-tiza" onClick={() => { if (llevarALaMesa(comoSvg(pava, nombre.trim() || "Desfase"))) ruta.push("/admin/taller/mesa?base=1"); }}>
               Dibujar encima
@@ -262,6 +245,10 @@ export function Pava({ guardadas, nube }: { guardadas: Version[]; nube: boolean 
         <h2 className="mb-5 text-xl font-semibold">El molde</h2>
         <Pliego pava={lenta} nombre={nombre.trim() || "Desfase"} />
       </section>
+      {papel && (
+        <Imprimir nombre={`Pava ${nombre.trim() || "Desfase"}, talla ${num(p.cabeza)}`} base={papel} els={SIN_TRAZOS} volver="Volver a la pava" cerrar={() => setPapel(null)}
+          notas={[["Contorno de cabeza", `${num(p.cabeza)} cm`], ["Costura entre ala y copa", `${num(m.contorno)} cm`], ["Alto de copa, del lado corto al largo", `${num(p.copaMin)} a ${num(p.copaMax)} cm`], ["Ancho del ala, de donde nace al filo", `${num(p.alaMin)} a ${num(p.alaMax)} cm`], ["Pespunte del ala, un solo hilo", `${num(m.pespunte / 100)} m, cada ${num(p.paso * 10)} mm`]]} />
+      )}
     </main>
   );
 }

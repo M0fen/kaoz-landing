@@ -322,7 +322,7 @@ export function escalar(e: Trazo, dAncho: number, dLargo: number, arriba: number
 }
 
 /** Cuánto gira el contorno en el punto i, en grados. Más de 28 es una esquina. */
-function quiebreEn(q: P[], i: number) {
+export function quiebreEn(q: P[], i: number) {
   const n = q.length, a = q[(i - 1 + n) % n], b = q[i], c = q[(i + 1) % n];
   let d = Math.abs(Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.atan2(c[1] - b[1], c[0] - b[0]));
   if (d > Math.PI) d = 2 * Math.PI - d;

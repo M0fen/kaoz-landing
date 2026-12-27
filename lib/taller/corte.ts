@@ -281,6 +281,7 @@ export async function marcador(piezas: PiezaCorte[], plan: Plan, o: Opciones, no
   const { jsPDF } = await import("jspdf"), S = 3, M = 10, W = plan.util, L = plan.largo, HOJA = 4800, hojas = Math.max(1, Math.ceil(L / HOJA));
   const formato = (i: number): [number, number] => [W + 2 * M, Math.min(HOJA, L - i * HOJA) + 2 * M + 8];
   const doc = new jsPDF({ unit: "mm", format: formato(0), orientation: formato(0)[0] > formato(0)[1] ? "l" : "p", compress: true });
+  doc.viewerPreferences({ PrintScaling: "None" }, true);
   const finas = new Map<number, HTMLCanvasElement>();
   const fina = (p: PiezaCorte) => {
     let c = finas.get(p.id);
