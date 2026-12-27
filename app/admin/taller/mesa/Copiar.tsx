@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Trazo } from "@/lib/taller/datos";
+import { enCm as cm } from "@/lib/taller/cotas";
 import { mira } from "@/lib/taller/guia/mira";
 import { ejeDe, hacerBoceto, recuadro } from "@/lib/taller/prenda/boceto";
 import { areaDe } from "@/lib/taller/prenda/borde";
@@ -16,7 +17,7 @@ const BOTON = `${BASE} px-4`, CHICO = `${BOTON} border border-tiza/30 hover:bg-t
 const LIMPIEZA: [string, number, string][] = [["Fiel", 0.8, "Sigue cada curva de la foto."], ["Normal", 2, "Quita arrugas y deja lados limpios."], ["Muy limpio", 4, "Lados casi rectos, para empezar un molde."]];
 const MAX = 2600, IDENTIDAD: M3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const NOMBRES: Record<string, string> = { carta: "una carta", a4: "una A4", oficio: "una oficio" };
-const cm = (mm: number) => (mm / 10).toFixed(1).replace(".", ","), num = (t: string) => Number(t.trim().replace(",", ".")) * 10;
+const num = (t: string) => Number(t.trim().replace(",", ".")) * 10;
 type Herr = "ver" | "quitar" | "agregar";
 type Real = { ancho: number; alto: number };
 

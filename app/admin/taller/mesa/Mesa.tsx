@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { creceDe, ladoAMedida, ladosDe, medidaBajo, medirPiezas, type Crece } from "@/lib/taller/cotas";
+import { enCm, creceDe, ladoAMedida, ladosDe, medidaBajo, medirPiezas, type Crece } from "@/lib/taller/cotas";
 import { dibujoValido, type Dibujo, type Doc, type FichaDatos, type Molde, type Trazo } from "@/lib/taller/datos";
 import { guiado, MEDIDAS_BASE, mira, type Escena } from "@/lib/taller/guia/mira";
 import type { MemoriaCorte } from "./Corte";
@@ -26,7 +26,7 @@ const ANCLAS: Record<string, [string, [number, number]]> = { c: ["Centro", [0.5,
 
 /** Una medida que se escribe en centímetros y se aplica al salir del campo o con Enter. */
 function Medida({ clave, nombre, mm, poner }: { clave: string; nombre: string; mm: number; poner: (mm: number) => void }) {
-  const texto = (mm / 10).toFixed(1).replace(".", ","), [t, setT] = useState(texto), [visto, setVisto] = useState(texto);
+  const texto = enCm(mm), [t, setT] = useState(texto), [visto, setVisto] = useState(texto);
   if (visto !== texto) { setVisto(texto); setT(texto); }
   const aplicar = () => { const v = Number(t.replace(",", ".")) * 10; if (v >= 1 && v <= 5000 && Math.abs(v - mm) > 0.04) poner(v); else setT(texto); };
   return <label className="flex shrink-0 items-center gap-1 text-[15px] font-semibold">{nombre}<input data-guia={clave} className="campo w-20" inputMode="decimal" enterKeyHint="done" value={t} onFocus={(e) => e.target.select()} onChange={(e) => setT(e.target.value)} onBlur={aplicar} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} /><span className="font-normal text-humo">cm</span></label>;
@@ -56,7 +56,7 @@ const AYUDA: Partial<Record<Herr, string>> = { desdoblar: "Toca el lado de la pi
 const COLORES: [string, string][] = [["#111111", "Negro"], ["#ee1c25", "Rojo"], ["#1456c4", "Azul"], ["#0d8a4f", "Verde"]];
 const BOTON = "inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center px-3 text-[15px] font-semibold disabled:opacity-50";
 const CHICO = `${BOTON} border border-tiza/30 hover:bg-tiza/10`;
-const cm = (mm: number) => `${(mm / 10).toFixed(1).replace(".", ",")} cm`;
+const cm = (mm: number) => `${enCm(mm)} cm`;
 const nuevoId = () => `${Date.now()}${Math.round(Math.random() * 999)}`;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 /** Lo que queda al borrar algo. La foto de una prenda copiada se va con su pieza: está fija y sola no serviría. */

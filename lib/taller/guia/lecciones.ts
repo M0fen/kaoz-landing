@@ -1,5 +1,6 @@
 // El curso: Eme hace una falda evasé de principio a fin y cada lección cierra con un reto sin ayuda.
 // Cada paso sabe tres cosas: si ya quedó (listo), qué sigue desde donde esté (pista) y qué salió mal (error).
+import { enCm } from "../cotas";
 import type { FichaDatos, Molde, Trazo } from "../datos";
 import { alTrazo, aMedida, bordeEn, caja, cerrado, desdoblar, escalar, largo, puntos, type P } from "../trazos";
 import {
@@ -9,7 +10,7 @@ import type { Foto } from "./mira";
 import type { Gesto, Leccion, Paso, Pista } from "./tipos";
 
 // ---------- Cómo se dicen los números ----------
-export const cm = (mm: number) => (mm / 10).toFixed(1).replace(".", ",").replace(/,0$/, "");
+export const cm = (mm: number) => enCm(mm).replace(/,0$/, "");
 export const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-CO")}`;
 export const metros = (mm: number) => (mm / 1000).toFixed(2).replace(".", ",");
 const hizo = (f: Foto, a: Foto, k: string) => (f.hitos[k] ?? 0) > (a.hitos[k] ?? 0);
