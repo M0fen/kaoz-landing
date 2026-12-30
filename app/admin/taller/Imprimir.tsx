@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Molde, Trazo } from "@/lib/taller/datos";
-import { cotasSvg, enCm, medirPiezas, type PiezaMedida } from "@/lib/taller/cotas";
+import { cotasSvg, EN_PAPEL, enCm, medirPiezas, type PiezaMedida } from "@/lib/taller/cotas";
 import { mira } from "@/lib/taller/guia/mira";
+import { esMedida, puestasDe, puestasSvg, yaSeLee, type Puesta } from "@/lib/taller/medir";
 import { ajustesGuardados, comoVa, guardarAjustes, huella, juzgar, papelDe, PAPELES, repartir, ROLLOS, SIN_AJUSTE, type Ajuste, type Huella, type Veredicto } from "@/lib/taller/papel";
 import type { Impreso } from "@/lib/taller/pdf";
 import { componer } from "@/lib/taller/trazos";
-import { Cotas } from "./Cotas";
+import { Cotas, Puestas } from "./Cotas";
 
 const BASE = "inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center text-[15px] font-semibold disabled:cursor-default disabled:opacity-50";
 const BOTON = `${BASE} px-4`, FICHA = `${BASE} px-2.5`;
@@ -31,7 +32,7 @@ export default function Imprimir({ nombre, base, els, notas, practica = false, v
   const [papelId, setPapelId] = useState(() => { try { return practica ? "carta" : papelDe(localStorage.getItem(LLAVE) ?? "").id; } catch { return "carta"; } });
   const [ajustes, setAjustes] = useState<Record<string, Ajuste>>(() => (practica ? {} : ajustesGuardados()));
   const hayFotos = els.some((e) => e.t === "foto"), [conFotos, setConFotos] = useState(false), [conMedidas, setConMedidas] = useState(true);
-  const [listo, setListo] = useState<{ molde: Molde; piezas: PiezaMedida[]; u: Huella; soloFotos: boolean } | null>(null);
+  const [listo, setListo] = useState<{ molde: Molde; piezas: PiezaMedida[]; puestas: Puesta[]; u: Huella; soloFotos: boolean } | null>(null);
   const [error, setError] = useState(""), [trabajo, setTrabajo] = useState(""), [ultimo, setUltimo] = useState<{ que: string; de: string; r: Impreso } | null>(null);
   const [mx, setMx] = useState(""), [my, setMy] = useState(""), [juicio, setJuicio] = useState<Veredicto | null>(null), [mal, setMal] = useState(""), [otra, setOtra] = useState(false);
   const [toca, setToca] = useState<{ id: string; i: number } | null>(null), [midio, setMidio] = useState(""), [copiado, setCopiado] = useState(false);
@@ -39,13 +40,14 @@ export default function Imprimir({ nombre, base, els, notas, practica = false, v
 
   useEffect(() => {
     let vivo = true;
-    const van = els.filter((e) => conFotos || e.t !== "foto");
+    // Las medidas que ella dejó puestas se escriben encima, con las demás: no cuentan para repartir las hojas
+    const dibujado = els.filter((e) => !esMedida(e)), van = dibujado.filter((e) => conFotos || e.t !== "foto");
     (async () => {
       const piezas = medirPiezas(base ? [...(await import("@/lib/taller/vector")).vectorizar(base), ...els] : els), solo = !base && !van.length;
-      const molde = componer(nombre, base, solo ? els : van);
+      const molde = componer(nombre, base, solo ? dibujado : van);
       if (!molde) throw new Error("vacío");
       const u = await huella(molde);
-      if (vivo) { setListo({ molde, piezas, u, soloFotos: solo }); setError(""); }
+      if (vivo) { setListo({ molde, piezas, puestas: puestasDe(els).filter((p) => !yaSeLee(p, piezas, EN_PAPEL)), u, soloFotos: solo }); setError(""); }
     })().catch(() => vivo && setError("Todavía no hay nada que imprimir."));
     return () => { vivo = false; };
   }, [base, els, nombre, conFotos]);
@@ -62,7 +64,7 @@ export default function Imprimir({ nombre, base, els, notas, practica = false, v
   // Los moldes con sus propias notas (la pava) ya traen el margen por dentro de la línea de corte
   const margenes = !notas || Boolean(listo?.piezas.some((p) => p.corte)), hojas = plan?.hojas.length ?? 0, dePlan = `${papelId}|${ajuste.x}|${ajuste.y}|${conMedidas}|${conFotos}`, fresco = ultimo?.de === dePlan || ultimo?.que === "prueba" ? ultimo : null;
   // Como va en el papel, así se ve aquí: el mapa de la primera hoja y esta vista son el mismo
-  const va = useMemo(() => (listo && plan ? comoVa(listo.molde, listo.piezas, plan.girado) : null), [listo, plan]);
+  const va = useMemo(() => (listo && plan ? comoVa(listo.molde, listo.piezas, plan.girado, listo.puestas) : null), [listo, plan]);
   const url = useMemo(() => (va ? URL.createObjectURL(new Blob([va.molde.svg], { type: "image/svg+xml" })) : ""), [va]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   // El lado que está comprobando
@@ -84,7 +86,7 @@ export default function Imprimir({ nombre, base, els, notas, practica = false, v
     setTrabajo(que); setError("");
     try {
       const { pdfMolde, pdfPrueba } = await import("@/lib/taller/pdf"), { bajar: baja } = await import("@/lib/taller/fotos");
-      const molde = conMedidas ? { ...va.molde, svg: va.molde.svg.replace(/<\/svg>\s*$/, `${cotasSvg(va.piezas)}</svg>`) } : va.molde;
+      const molde = conMedidas ? { ...va.molde, svg: va.molde.svg.replace(/<\/svg>\s*$/, `${cotasSvg(va.piezas)}${puestasSvg(va.puestas, 3.8)}</svg>`) } : va.molde;
       const r = que === "prueba" ? await pdfPrueba(papel, ajuste) : await pdfMolde({ molde, plan, nombre, piezas: va.piezas, notas });
       baja(r.blob, r.archivo);
       setUltimo({ que, de: dePlan, r });
@@ -126,7 +128,7 @@ export default function Imprimir({ nombre, base, els, notas, practica = false, v
                       <text transform={`translate(${h.x} ${h.y}) scale(${1 / v.k})`} x={7} y={19} fontSize={15} fontWeight={700} fill="#c4161c">{h.n}</text>
                     </g>
                   ))}
-                  <g transform={`translate(${-va.origen[0]} ${-va.origen[1]})`}><Cotas piezas={va.piezas} k={v.k} titulos toca={(p, l) => { setToca({ id: p.id, i: p.lados.indexOf(l) }); setMidio(""); }} marcado={marca?.l} /></g>
+                  <g transform={`translate(${-va.origen[0]} ${-va.origen[1]})`}><Cotas piezas={va.piezas} k={v.k} titulos toca={(p, l) => { setToca({ id: p.id, i: p.lados.indexOf(l) }); setMidio(""); }} marcado={marca?.l} />{conMedidas && <Puestas van={va.puestas} k={v.k} />}</g>
                 </g>
               </svg>
             )}

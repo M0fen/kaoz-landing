@@ -2,7 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { Demo as Datos } from "@/lib/taller/guia/demos";
+import { asasDeMarca } from "@/lib/taller/marcas";
+import { leer } from "@/lib/taller/puntos";
 import type { P } from "@/lib/taller/trazos";
+import { Asas, Nodos } from "../Asas";
 import { Capa } from "./Capa";
 import { Fantasma } from "./Fantasma";
 import { useDedo, useQuieto } from "./useCaja";
@@ -30,7 +33,7 @@ export function Demo({ demo, nombre, ancho = 420, conPie = false, className = ""
   }, [demo, quieto]);
 
   const c = demo.cuadros[quieto ? demo.cuadros.length - 1 : pos.i] ?? demo.cuadros[0], [x, y, w, h] = demo.caja, u = w / ancho, centro: P = [x + w / 2, y + h / 2];
-  const fina = ancho / w > 0.55;
+  const fina = ancho / w > 0.55, ya = quieto ? 1 : pos.t, els = typeof c.els === "function" ? c.els(ya) : c.els, texto = typeof c.texto === "function" ? c.texto(ya) : c.texto, hebra = c.nodos ? els.filter((e) => e.id === c.nodos).map(leer)[0] : null, marca = c.asas ? els.find((e) => e.id === c.asas) : undefined;
   return (
     <figure className={className}>
       <svg ref={marco} viewBox={demo.caja.join(" ")} role="img" aria-label={nombre} className="block w-full bg-white" style={{ aspectRatio: `${w} / ${h}` }}>
@@ -40,7 +43,7 @@ export function Demo({ demo, nombre, ancho = 420, conPie = false, className = ""
         </defs>
         {fina && <rect x={x} y={y} width={w} height={h} fill={`url(#${reja}a)`} />}
         <rect x={x} y={y} width={w} height={h} fill={`url(#${reja}b)`} />
-        <Capa els={typeof c.els === "function" ? c.els(quieto ? 1 : pos.t) : c.els} />
+        <Capa els={els} />
         {c.bordes?.map(([q, color], i) => <path key={i} d={`M${q.map((p) => p.join(" ")).join("L")}`} fill="none" stroke={color} strokeWidth={6} strokeOpacity={0.6} strokeLinecap="round" vectorEffect="non-scaling-stroke" />)}
         {c.puntos?.map((p, i) => (
           <g key={i} transform={`translate(${p[0]} ${p[1]}) scale(${u})`}>
@@ -48,7 +51,9 @@ export function Demo({ demo, nombre, ancho = 420, conPie = false, className = ""
             <text y={4.6} textAnchor="middle" fontSize={13} fontWeight={700} fill="#000">{i + 1}</text>
           </g>
         ))}
-        {c.texto && <text x={c.texto[1][0]} y={c.texto[1][1]} fontSize={19 * u} fontWeight={700} fill="#000" stroke="#fff" strokeWidth={5 * u} paintOrder="stroke" strokeLinejoin="round">{c.texto[0]}</text>}
+        {hebra && <Nodos h={hebra} k={1 / u} />}
+        {marca && <Asas a={asasDeMarca(marca, 1 / u)} k={1 / u} />}
+        {texto && <text x={texto[1][0]} y={texto[1][1]} fontSize={19 * u} fontWeight={700} fill="#000" stroke="#fff" strokeWidth={5 * u} paintOrder="stroke" strokeLinejoin="round">{texto[0]}</text>}
         {c.gesto && !quieto && <Fantasma key={pos.i} g={c.gesto} px={(p) => p} dedo={dedo} centro={centro} u={u} />}
       </svg>
       {conPie && <figcaption className="mt-3 min-h-6 text-[15px] font-semibold" aria-hidden>{c.pie}</figcaption>}

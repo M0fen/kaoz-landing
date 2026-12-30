@@ -1,8 +1,10 @@
 // El curso: Eme hace una falda evasé de principio a fin y cada lección cierra con un reto sin ayuda.
 // Cada paso sabe tres cosas: si ya quedó (listo), qué sigue desde donde esté (pista) y qué salió mal (error).
-import { enCm } from "../cotas";
+import { enCm, letrero, separa, tramosDe } from "../cotas";
 import type { FichaDatos, Molde, Trazo } from "../datos";
-import { alTrazo, aMedida, bordeEn, caja, cerrado, desdoblar, escalar, largo, puntos, type P } from "../trazos";
+import { esMedida, puestasDe, separado } from "../medir";
+import { combada, leer, sePuedeUnir, tramos, unir } from "../puntos";
+import { alTrazo, aMedida, bordeEn, caja, cerrado, desdoblar, distancia, escalar, largo, puntos, vuelta, type P } from "../trazos";
 import {
   bajaCintura, BAJA, casi, comoEspalda, conPinzas, conVuelo, curvada, dims, dondeTocar, enCintura, enCostado, entero, flecha, grupoDe, libre, lista, mayor, MEDIO, NEGRO, nuevos, origen, pieza, piezas, pinzas, pretina, ROJO, ruedo, simetrica,
 } from "./falda";
@@ -18,7 +20,8 @@ const lejos = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const cerca = (a: P, b: P, tol: number) => lejos(a, b) <= tol;
 
 // ---------- Desvíos: qué hacer antes, según cómo esté la mesa ----------
-const MODOS = ["desdoblar", "pinza", "vuelo", "curvar", "calibrar", "recortar"];
+const MODOS = ["desdoblar", "pinza", "vuelo", "curvar", "calibrar", "recortar", "puntos"];
+const salir = (f: Foto): Pista => (f.herr === "puntos" ? { senala: "pt-listo", di: "Toca Listo para salir de los puntos." } : { senala: "cancelar" });
 /** Primero la herramienta. */
 const usa = (f: Foto, h: string): Pista | null => (f.herr === h ? null : { senala: `h-${h}` });
 /** ¿Lo elegido es ese elemento, o la misma pieza por otra de sus líneas? (Un molde base trae contorno de costura y de corte.) */
@@ -28,10 +31,10 @@ function elige(f: Foto, e?: Trazo): Pista | null {
   if (!e || esLaMisma(f, e)) return null;
   const d = dondeTocar(e, f.els, f.vista.k);
   if (!d.ok) return { senala: "g-repetir", di: "Quedó tapada por otra cosa. Repite este paso para empezar limpio." };
-  return f.herr !== "mover" ? { senala: "h-mover", di: "Primero elígela: toca Mover." } : { gesto: { t: "toca", p: d.p }, di: e.t === "nota" ? "Toca la etiqueta para elegirla." : e.t === "foto" ? "Toca la foto para elegirla." : "Toca la pieza para elegirla." };
+  return f.herr !== "mover" ? { senala: "h-mover", di: "Primero elígela: toca Mover." } : { gesto: { t: "toca", p: d.p }, di: e.t === "nota" ? "Toca la etiqueta para elegirla." : e.t === "foto" ? "Toca la foto para elegirla." : cerrado(e) ? "Toca la pieza para elegirla." : "Toca la línea para elegirla." };
 }
 /** Una opción de las que salen abajo al elegir algo. */
-const opcion = (f: Foto, e: Trazo | undefined, clave: string, mas: Pista = {}): Pista => (MODOS.includes(f.herr) ? { senala: "cancelar" } : elige(f, e) ?? { senala: clave, ...mas });
+const opcion = (f: Foto, e: Trazo | undefined, clave: string, mas: Pista = {}): Pista => (MODOS.includes(f.herr) ? salir(f) : elige(f, e) ?? { senala: clave, ...mas });
 /** Una herramienta de pieza (Curvar lado, Pinza…): si ya está puesta sobre esa pieza, no falta nada. */
 const conPieza = (f: Foto, e: Trazo | undefined, h: string, clave = h): Pista | null => (f.herr === h && (!e || esLaMisma(f, e)) ? null : opcion(f, e, clave));
 /** El panel de Tallas abierto sobre esa pieza. */
@@ -111,8 +114,12 @@ function marcar(f: Foto, q: P[], tol = 6): Pista {
   if (van.length < q.length && sePega(f, q[van.length])) return { senala: "iman", di: "Imán se está pegando a otra raya. Apágalo." };
   return van.length < q.length ? toca(q[van.length], `Toca el punto ${van.length + 1}.`) : toca(q[0], "Toca otra vez el 1 para cerrar.");
 }
-/** ¿El imán se llevaría ese punto para la punta de otra raya? */
-const sePega = (f: Foto, m: P) => f.iman && !f.imanes.some((p) => cerca(p, m, 0.5)) && f.els.some((e) => e.t !== "foto" && e.t !== "nota" && e.t !== "elipse" && puntos({ ...e, t: "linea" }).some((p) => lejos(p, m) > 1 && lejos(p, m) < 14 / f.vista.k));
+/** ¿El imán se llevaría ese punto para la punta o el borde de otra raya? */
+const sePega = (f: Foto, m: P) => f.iman && !f.imanes.some((p) => cerca(p, m, 0.5)) && f.els.some((e) => {
+  if (e.t === "foto" || e.t === "nota" || e.t === "sello" || e.t === "elipse" || esMedida(e)) return false;
+  const d = e.f ? 0 : distancia({ ...e, m: 0 }, m);
+  return (d > 1 && d < 10 / f.vista.k) || puntos({ ...e, t: "linea" }).some((p) => lejos(p, m) > 1 && lejos(p, m) < 14 / f.vista.k);
+});
 const siguiente = (f: Foto, q: P[]): P[] => { const n = puestos(f).length; return [q[n < q.length ? n : 0]]; };
 
 // ---------- Escenas ----------
@@ -235,6 +242,9 @@ function desiguales(extra: number) {
   const d = lista(), e = comoEspalda(d, 640), larga = aMedida(e[0], null, dims(e[0])[1] + extra), els = [...d, larga, ...e.slice(1)];
   return { els, dif: Math.abs(costadoL(larga, -1) - costadoL(d[0], 1)) };
 }
+const medidas = (f: Foto) => f.els.filter(esMedida);
+/** La cadera del delantero, de piquete a piquete. */
+const deCadera = (e: Trazo) => e.p.length === 4 && casi(largo(e), 521.8, 8);
 const parDe = (f: Foto): [Trazo, Trazo] | null => { const p = piezas(f.els).filter((e) => dims(e)[1] > 300).sort((x, y) => caja(x)[0] - caja(y)[0]); return p.length >= 2 ? [p[0], p[1]] : null; };
 /** Lo que salió nuevo en este paso: cuántas son copia del delantero y cuántas no. */
 const copias = (f: Foto, a: Foto) => { const o = elDe(f, "delantero"), van = nuevos(piezas(f.els), a.els), n = van.filter((e) => o && casi(dims(e)[0], dims(o)[0], 2) && casi(dims(e)[1], dims(o)[1], 2)).length; return { n, otras: van.length - n }; };
@@ -337,6 +347,68 @@ export function escalaMal(mm: number): Paso {
 }
 const TAPA: P[] = [[0, 0], [70, 0], [70, 50], [0, 90]];
 const enPunta = (e: Trazo) => { const q = puntos(e), y = Math.max(...q.map((p) => p[1])), abajo = q.filter((p) => p[1] > y - 2), c = caja({ ...e, m: 0 }); return abajo.length === 1 && Math.abs(abajo[0][0] - (c[0] + c[2]) / 2) < 3; };
+// ---------- El bolsillo: una costura de adentro ----------
+export const E_BOLSA: [number, number, number, number] = [5, -45, 330, 335];
+/** El delantero sin pinzas, para que el bolsillo quede a la vista. */
+const liso = (): Trazo => ({ ...conVuelo()[0], m: 10 });
+/** Las esquinas del bolsillo: sale de la cintura, baja, dobla y llega al costado. */
+const esquinasBolsa = (d: Trazo): Record<"a" | "b" | "c" | "d", P> => ({ a: enCintura(d, 70), b: en(d, [70, 165]), c: en(d, [165, 240]), d: enCostado(d, 1, 215) });
+export function conBolsa(): Trazo[] {
+  const d = liso(), { a, b, c, d: z } = esquinasBolsa(d), va = (id: string, t: Trazo["t"], ...q: P[]): Trazo => ({ id, t, c: ROJO, p: q.flat().map((n) => Math.round(n * 10) / 10) });
+  return [d, va("b1", "linea", a, b), va("b2", "curva", b, en(d, [94, 224]), c), va("b3", "linea", c, z)];
+}
+const bolsas = (f: Foto) => f.els.filter((e) => /^b[123]$/.test(e.id));
+/**
+ * El bolsillo ya unido. a, b, c y d dicen qué punto de la línea es cada esquina (c es −1 si ya no está); suyos, los puntos que ella puso entre a y b,
+ * y tramo, cuál tramo va de a hasta b sin quebrarse. null: no está unido, o se corrió una esquina de las que no se tocan.
+ */
+function laBolsa(f: Foto) {
+  const d = elDe(f, "delantero"), v = bolsas(f), e = v[0], h = d && v.length === 1 ? leer(e) : null;
+  if (!d || !h || h.cerrada) return null;
+  const q = esquinasBolsa(d), donde = (m: P) => h.nodos.findIndex((x) => !x.curvo && cerca(x.p, m, 2.5)), a = donde(q.a), b = donde(q.b), c = donde(q.c), z = donde(q.d);
+  if (a < 0 || b < 0 || z < 0) return null;
+  const [x, y] = a < b ? [a, b] : [b, a], quiebres = h.nodos.flatMap((n, i) => (n.curvo ? [] : [i])), r = quiebres.indexOf(x);
+  return { e, h, q, c, n: h.nodos.length, quiebres: quiebres.length, suyos: h.nodos.slice(x + 1, y).map((n, i) => ({ ...n, i: x + 1 + i })), tramo: quiebres[r + 1] === y ? r : -1 };
+}
+const quedaCurvo = (b: NonNullable<ReturnType<typeof laBolsa>>) => b.c < 0 && b.quiebres === 3 && b.tramo >= 0;
+/** Los puntos de esa línea, a la vista. */
+const conPuntos = (f: Foto, e: Trazo): Pista | null => (f.herr === "puntos" && f.sel === e.id ? null : opcion(f, e, "puntos"));
+/** Solo la mano: lo que dice el paso ya alcanza. */
+const callada = (p: Pista): Pista => (p.gesto ? { gesto: p.gesto } : p);
+/** Tocar la medida del tramo i y escribir la exacta. */
+function conMedida(f: Foto, e: Trazo, i: number, mm: number): Pista {
+  const l = tramosDe(e)[i];
+  if (f.sel !== e.id || (f.herr !== "puntos" && f.herr !== "mover")) return f.herr === "puntos" ? salir(f) : elige(f, e) ?? { senala: "h-mover" };
+  if (f.lado === i) return { senala: "lado", escribe: cm(mm) };
+  const t = letrero(l, separa(l) / f.vista.k);
+  return toca([t.x, t.y], `Toca su medida: ${cm(l.l)}.`);
+}
+/** La boca de un bolsillo, que llega recta y tiene que quedar en curva y de una medida exacta. */
+export function bocaCurva(mm: number): Paso {
+  const puntas = (d: Trazo): [P, P] => [enCintura(d, 125), enCostado(d, 1, 115)];
+  const boca = (f: Foto) => {
+    const d = elDe(f, "delantero"), e = elDe(f, "boca"), h = e ? leer(e) : null;
+    if (!d || !e || !h || h.cerrada) return null;
+    const [u, v] = puntas(d), n = h.nodos.map((x) => x.p), ini = n[0], fin = n[n.length - 1], t = tramos(h);
+    return { e, u, v, quieta: (cerca(ini, u, 2.5) && cerca(fin, v, 2.5)) || (cerca(ini, v, 2.5) && cerca(fin, u, 2.5)), entera: t.length === 1, curva: t.length === 1 && combada(t[0].p), l: largo(e) };
+  };
+  return {
+    id: "boca", reto: true, di: `Curva la boca de este bolsillo y déjala de ${cm(mm)} cm.`, nota: "Sin moverla de la cintura ni del costado.",
+    arranque: () => { const d = liso(); return { els: [d, { id: "boca", t: "linea", c: ROJO, p: puntas(d).flat().map((n) => Math.round(n * 10) / 10) }], herr: "mover", iman: false, nombre: "Falda con bolsillo", encuadre: E_BOLSA }; },
+    criterios: [["Va en curva, sin quiebres", (f) => Boolean(boca(f)?.curva)], [`Mide ${cm(mm)} cm`, (f) => casi(boca(f)?.l ?? 0, mm, 0.6)], ["Sigue de la cintura al costado", (f) => Boolean(boca(f)?.quieta)]],
+    listo: (f) => { const b = boca(f); return Boolean(b) && b!.curva && b!.quieta && casi(b!.l, mm, 0.6); },
+    pista: (f) => {
+      const b = boca(f);
+      if (!b || !b.quieta || !b.entera) return DESHACER;
+      if (b.curva) return conMedida(f, b.e, 0, mm);
+      const [x, y] = [(b.u[0] + b.v[0]) / 2, (b.u[1] + b.v[1]) / 2], l = lejos(b.u, b.v);
+      return conPuntos(f, b.e) ?? arrastra([x, y], [x - ((b.v[1] - b.u[1]) / l) * 22, y + ((b.v[0] - b.u[0]) / l) * 22]);
+    },
+    error: (f) => { const b = boca(f); return b && !b.quieta ? "Se movió una punta. Deshaz y, en «Crece por», deja «La curva»." : b && !b.entera ? "Quedó con un quiebre. Deshaz, o toca ese punto y luego «En curva»." : null; },
+    bien: `Boca en curva, de ${cm(mm)} cm exactos.`,
+  };
+}
+
 const CORPINO: P[] = [[0, 85], [75, 0], [180, 42], [250, 215], [200, 430], [0, 430]];
 const rotulo = (id: string, s: string, p: P): Trazo => ({ id, t: "nota", c: "#77777c", s, p, z: 11 });
 const curvas = (f: Foto) => {
@@ -515,7 +587,7 @@ export const LECCIONES: Leccion[] = [
   },
   {
     id: "coser", titulo: "Las marcas", que: "Margen, hilo, piquetes y etiqueta: lo que necesita quien la va a coser.",
-    sabes: ["Marcar el hilo de la tela", "Poner piquetes que casan", "Etiquetar cada pieza"],
+    sabes: ["Marcar el hilo de la tela", "Poner piquetes que casan", "Etiquetar cada pieza y girar la etiqueta"],
     dibujo: () => lista(),
     pasos: [
       {
@@ -536,7 +608,7 @@ export const LECCIONES: Leccion[] = [
         imanes: (f) => { const e = elDe(f, "delantero"); return e ? [enCostado(e, 1, 200), enCostado(e, -1, 200)] : []; },
         pista: (f, a) => { const e = elDe(f, "delantero")!, c = cadera(f, a); return c.sobra || (c.i && c.d && !c.ok) ? DESHACER : usa(f, "piquete") ?? toca(enCostado(e, c.i ? 1 : -1, 200)); },
         listo: (f, a) => cadera(f).ok && !cadera(f, a).sobra,
-        error: (f, a) => { const c = cadera(f, a); return c.sobra ? "Ese cayó en otro lado. Toca Deshacer." : c.i && c.d && !c.ok ? "Uno quedó más alto que el otro. Deshaz el último." : null; },
+        error: (f, a) => { const c = cadera(f, a); return c.sobra ? "Ese cayó en otro lado. Arrástralo por el borde hasta la cadera, o toca Deshacer." : c.i && c.d && !c.ok ? "Uno quedó más alto que el otro. Arrástralo por el borde, o deshaz el último." : null; },
         bien: "Uno en cada costado, a la misma altura.",
       },
       {
@@ -544,6 +616,11 @@ export const LECCIONES: Leccion[] = [
         pista: (f) => { const n = f.els.filter(conRenglones).at(-1); return n ? opcion(f, n, "et-Pieza", { escribe: "Delantero" }) : { senala: "etiqueta" }; },
         listo: (f) => f.els.some((e) => e.t === "nota" && /Pieza:\s*delantero/i.test(e.s ?? "")),
         error: (f, a) => (nuevos(f.els, a.els).some((e) => e.t === "nota" && !conRenglones(e)) && !f.els.some(conRenglones) ? "Esa es una nota suelta. La de la pieza sale con el botón Etiqueta de pieza." : null), bien: "Nadie la va a confundir.",
+      },
+      {
+        id: "acomodar", nueva: true, di: "Gírala: toca Girar, o arrastra su asa redonda.", nota: "Para cuando la prenda va acostada. El piquete y el sello se giran igual.",
+        pista: (f) => { const n = f.els.filter(conRenglones).at(-1); return n ? opcion(f, n, "girar") : DESHACER; },
+        listo: (f) => f.els.some((e) => conRenglones(e) && Math.abs(vuelta(e.a ?? 0)) > 10), bien: "Se lee acostada y viaja con la pieza.",
       },
       {
         id: "pretina", reto: true, di: "Deja la pretina lista para cortar.", nota: "Su hilo va acostado: así no estira en la cintura.",
@@ -558,16 +635,21 @@ export const LECCIONES: Leccion[] = [
   },
   {
     id: "revisar", titulo: "Los costados", que: "Sacas la espalda y compruebas que los costados casen.",
-    sabes: ["Medir sin dibujar", "Duplicar una pieza con todo lo suyo", "Comparar dos costuras antes de cortar"],
+    sabes: ["Medir y dejar la medida a la vista", "Duplicar una pieza con todo lo suyo", "Comparar dos costuras antes de cortar"],
     dibujo: () => sinNotas([...lista(), ...comoEspalda(lista(), 640)]),
     pasos: [
       {
-        id: "medir", nueva: true, di: "Toca Medir y arrastra de un piquete al otro.", nota: "Así sabes cuánto tiene la cadera, sin dibujar nada.",
+        id: "medir", nueva: true, di: "Toca Medir y arrastra de un piquete al otro.", nota: "La medida se queda puesta mientras sigues trabajando.",
         arranque: () => ({ els: lista(), herr: "mover", iman: false, nombre: "Falda evasé", encuadre: E_UNA }), imanes: (f) => { const e = elDe(f, "delantero"); return e ? [enCostado(e, -1, 200), enCostado(e, 1, 200)] : []; },
         pista: (f) => { const e = elDe(f, "delantero")!; return usa(f, "medir") ?? arrastra(enCostado(e, -1, 200), enCostado(e, 1, 200)); },
-        listo: (f) => f.herr === "medir" && Boolean(f.tmp) && casi(largo(f.tmp!), 521.8, 8),
-        error: (f) => (f.herr === "medir" && f.tmp && largo(f.tmp) > 20 && !casi(largo(f.tmp), 521.8, 8) ? `Ahí hay ${cm(largo(f.tmp))} cm. Arrastra de piquete a piquete.` : null),
-        bien: (f) => { const l = Math.round(largo(f.tmp!)); return `${cm(l)} cm. Con la espalda igual son ${cm(2 * l)}: ${cm(2 * l - 960)} más que la cadera de 96.`; },
+        listo: (f, a) => nuevos(medidas(f), a.els).some(deCadera),
+        error: (f, a) => { const m = nuevos(medidas(f), a.els).at(-1); return !m ? null : m.p.length < 4 ? "Eso mide un lado. Para la cadera, arrastra de piquete a piquete." : `Ahí hay ${cm(largo(m))} cm. Arrastra de piquete a piquete.`; },
+        bien: (f) => { const l = Math.round(largo(medidas(f).find(deCadera)!)); return `${cm(l)} cm. Con la espalda igual son ${cm(2 * l)}: ${cm(2 * l - 960)} más que la cadera de 96.`; },
+      },
+      {
+        id: "soltar", nueva: true, di: "Cuando ya no te sirva, toca la medida y luego Quitar.", nota: "Si la dejas y la pieza cambia, ella cambia sola.",
+        pista: (f) => { const p = puestasDe(f.els)[0]; if (!p) return {}; if (f.sel === p.id && !MODOS.includes(f.herr)) return { senala: "quitar" }; if (f.herr !== "medir" && f.herr !== "mover") return { senala: "h-mover" }; const t = letrero(p.l, separado(p) / f.vista.k); return toca([t.x, t.y]); },
+        listo: (f) => !medidas(f).length, bien: "Mesa limpia.",
       },
       {
         id: "duplicar", nueva: true, nace: true, di: "Saca la espalda: elige el delantero y toca Duplicar.", pista: (f, a) => { const c = copias(f, a); return c.otras || c.n > 1 ? DESHACER : opcion(f, elDe(f, "delantero"), "duplicar"); },
@@ -664,6 +746,50 @@ export const LECCIONES: Leccion[] = [
         pregunta: () => [{ t: "Corto así", di: "La falda saldría 5 % más pequeña: la cadera de 96 quedaría en 91." }, { t: "Hago la hoja de prueba", bien: true }, { t: "Subo el margen", di: "El margen no arregla la talla: la pieza seguiría encogida." }],
         bien: "Con lo que mida la prueba, el taller corrige el PDF y 96 vuelve a ser 96.",
       },
+    ],
+  },
+  {
+    id: "adentro", extra: true, titulo: "El bolsillo", que: "Una costura de adentro: le pones puntos, la curvas y la dejas a la medida.",
+    sabes: ["Unir líneas sueltas en una sola costura", "Poner, mover, curvar y quitar puntos", "Dejar un tramo en su medida exacta"],
+    dibujo: () => conBolsa(),
+    pasos: [
+      {
+        id: "unir", nueva: true, di: "Este bolsillo quedó en tres líneas sueltas. Toca una y luego «Unir líneas».", nota: "Unidas se corrigen como una sola costura.",
+        arranque: () => ({ els: conBolsa(), herr: "mover", iman: false, nombre: "Falda con bolsillo", encuadre: E_BOLSA }),
+        // Si corrió una de las líneas ya no se unen las tres: primero hay que devolverla
+        pista: (f) => { const v = bolsas(f), e = v.find((x) => x.id === f.sel) ?? v[0], r = e && sePuedeUnir(e, f.els) ? unir(e, f.els) : null, b = r && laBolsa({ ...f, els: f.els.flatMap((x) => (x.id === e.id ? [r.union] : r.fuera.has(x.id) ? [] : [x])) }); return b && b.c >= 0 ? callada(opcion(f, e, "unir")) : DESHACER; },
+        listo: (f) => { const b = laBolsa(f); return Boolean(b) && b!.c >= 0; }, bien: "Una sola costura, de la cintura al costado.",
+      },
+      {
+        id: "agregar", nueva: true, di: "Toca «Editar puntos» y luego la línea de la izquierda: ahí nace un punto.", nota: "La línea no cambia de forma hasta que lo muevas.",
+        pista: (f, a) => { const b = laBolsa(f); return !b || b.c < 0 || b.n > (laBolsa(a)?.n ?? 0) ? DESHACER : conPuntos(f, b.e) ?? toca(medioDe({ ...b.e, p: [...b.q.a, ...b.q.b] })); },
+        listo: (f, a) => { const b = laBolsa(f); return Boolean(b) && b!.c >= 0 && b!.suyos.length === 1 && b!.n === (laBolsa(a)?.n ?? 0) + 1; },
+        error: (f, a) => { const b = laBolsa(f); return b && b.n > (laBolsa(a)?.n ?? 0) && b.suyos.length !== 1 ? "Ese cayó en otra parte. Toca Deshacer y prueba en la línea de la izquierda." : null; }, bien: "Un punto nuevo, listo para mover.",
+      },
+      {
+        id: "mover", nueva: true, di: "Arrástralo un par de centímetros hacia la izquierda.", nota: "Así le cabe la mano al bolsillo.",
+        pista: (f) => { const b = laBolsa(f); return !b || b.c < 0 || !b.suyos.length ? DESHACER : conPuntos(f, b.e) ?? arrastra(b.suyos[0].p, [b.q.a[0] - 24, b.suyos[0].p[1]]); },
+        listo: (f) => { const b = laBolsa(f); return Boolean(b) && b!.c >= 0 && b!.suyos.some((x) => x.p[0] < b!.q.a[0] - 8); },
+        error: (f) => { const b = laBolsa(f); return b?.suyos.some((x) => x.p[0] > b.q.a[0] + 8) ? "Lo llevaste hacia adentro. Arrástralo al otro lado." : !b ? "Se corrió una esquina del bolsillo. Toca Deshacer." : null; }, bien: "Más ancho, pero quebrado.",
+      },
+      {
+        id: "curvar", nueva: true, di: "Ahora toca «En curva»: la línea pasa por ahí sin quebrarse.", nota: "También puedes arrastrar la línea: se curva de una.",
+        pista: (f) => { const b = laBolsa(f), i = b?.suyos.find((x) => !x.curvo)?.i ?? -1; return !b || b.c < 0 || i < 0 ? DESHACER : conPuntos(f, b.e) ?? (f.punto === i ? { senala: "pt-curva" } : toca(b.h.nodos[i].p, "Primero toca el punto.")); },
+        listo: (f) => { const b = laBolsa(f); return Boolean(b) && b!.c >= 0 && b!.suyos.length > 0 && b!.suyos.every((x) => x.curvo); }, bien: "Sin quiebre.",
+      },
+      {
+        id: "medida", nueva: true, di: "Toca la medida de esa curva y escribe 17.", nota: "Sus puntas se quedan quietas: solo cambia la curva.",
+        pista: (f) => { const b = laBolsa(f); return !b || b.c < 0 || b.tramo < 0 ? DESHACER : callada(conMedida(f, b.e, b.tramo, 170)); },
+        listo: (f) => { const b = laBolsa(f); return Boolean(b) && b!.c >= 0 && b!.tramo >= 0 && casi(tramosDe(b!.e)[b!.tramo].l, 170, 0.6); },
+        error: (f) => (!laBolsa(f) ? "Se corrió una esquina del bolsillo. Toca Deshacer y, en «Crece por», deja «La curva»." : null), bien: "17 cm exactos, y nada más se movió.",
+      },
+      {
+        id: "quitar", nueva: true, di: "Toca el punto del quiebre de la derecha y luego «Quitar punto».", nota: "El fondo queda en una sola curva.",
+        pista: (f) => { const b = laBolsa(f); return !b || (b.c < 0 && !quedaCurvo(b)) ? DESHACER : conPuntos(f, b.e) ?? (f.punto === b.c ? { senala: "pt-quitar" } : toca(b.q.c)); },
+        listo: (f) => { const b = laBolsa(f); return Boolean(b) && quedaCurvo(b!); },
+        error: (f) => (!laBolsa(f) ? "Ese no era: el que sobra es el de la derecha, abajo. Toca Deshacer." : null), bien: "Bolsillo de dos trazos: el costado y el fondo.",
+      },
+      bocaCurva(170),
     ],
   },
   {
@@ -851,6 +977,7 @@ export const EJERCICIOS: Ejercicio[] = [
   { id: "tela", leccion: "tela", hacer: () => telaSuelta(uno([2, 3]), uno([110, 140, 150] as const)) },
   { id: "cuenta", leccion: "precio", hacer: () => cuenta(uno([1.2, 1.5, 0.8]), uno([19000, 24000, 32000]), uno([30000, 40000, 45000]), uno([60, 80, 100])) },
   { id: "escala", leccion: "papel", hacer: () => escalaMal(uno([94, 95, 96, 104])) },
+  { id: "boca", leccion: "adentro", hacer: () => bocaCurva(uno([170, 175, 180])) },
 ];
 /** Tres ejercicios de lo que ya aprendió, empezando por lo que hace más tiempo no practica. */
 export function armarRepaso(hechas: Record<string, number>, ejercicios: Record<string, number>): { ids: string[]; leccion: Leccion } {

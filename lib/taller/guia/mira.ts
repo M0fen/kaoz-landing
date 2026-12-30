@@ -17,6 +17,8 @@ export type Foto = {
   pila: Trazo[][];
   sel: string; herr: string; tmp: Trazo | null; quieto: boolean; iman: boolean; nombre: string; base: boolean;
   vista: { x: number; y: number; k: number }; tam: P; bordes: { p: P[]; l: number }[]; calib: number | null; menu: boolean; tallas: boolean; ayuda: boolean; medidas: MedidasFoto;
+  /** Editando puntos: el que está elegido, y el lado o tramo al que se le está escribiendo la medida (−1, ninguno). */
+  punto: number; lado: number;
   corte: CorteFoto | null; ficha: FichaFoto | null; imprime: ImprimeFoto | null; copia: CopiaFoto | null;
   /** Cosas que pasaron y no dejan rastro en el dibujo: deshacer, rehacer, ver todo, guardar, exportar. */
   hitos: Record<string, number>;
@@ -33,7 +35,7 @@ export type Escena = { els: Trazo[]; base?: Molde | null; sel?: string; herr?: s
 
 export const MEDIDAS_BASE: MedidasFoto = { pa: 30, pl: 100, vuelo: 100, ta: 10, tl: 5, mas: 2, menos: 1, ancla: "c" };
 const VACIA: Foto = {
-  els: [], i: 0, pila: [], sel: "", herr: "lapiz", tmp: null, quieto: true, iman: false, nombre: "", base: false, vista: { x: 0, y: 0, k: 1 }, tam: [800, 600], bordes: [], calib: null, menu: false, tallas: false, ayuda: false,
+  els: [], i: 0, pila: [], sel: "", herr: "lapiz", tmp: null, quieto: true, iman: false, nombre: "", base: false, vista: { x: 0, y: 0, k: 1 }, tam: [800, 600], bordes: [], calib: null, menu: false, tallas: false, ayuda: false, punto: -1, lado: -1,
   medidas: MEDIDAS_BASE, corte: null, ficha: null, imprime: null, copia: null, hitos: {}, tactil: false, imanes: [], marco: null,
 };
 

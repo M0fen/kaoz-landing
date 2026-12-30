@@ -1,6 +1,8 @@
 // La falda del curso: las mismas piezas que Eme va haciendo en las lecciones, sacadas con el motor real de la mesa.
 // Sirven para dejar lista la mesa al empezar cada lección y para revisar lo que ella hizo. Todo en milímetros.
+import { letrero } from "../cotas";
 import type { Trazo } from "../datos";
+import { puestasDe, separado } from "../medir";
 import { alTrazo, areaDe, asasDe, bordeEn, caja, cerrado, curvarLado, darVuelo, dentro, desdoblar, distancia, gruposDe, pinza, puntos, type P } from "../trazos";
 
 export const NEGRO = "#111111", ROJO = "#ee1c25";
@@ -87,21 +89,22 @@ export function simetrica(e: Trazo, tol = 3): boolean {
 /**
  * Dónde tocar un elemento (con k píxeles por milímetro) para que se elija y se agarre entero, con lo que haya en la mesa.
  * Sigue las reglas de la mesa: gana la línea que quede a menos de 18 píxeles; si no hay, la pieza más pequeña que tenga el punto adentro
- * (entre iguales, la más vieja). Las fotos van al fondo. Cerca de una punta, en vez de moverse, se estira.
+ * (entre iguales, la más vieja). Las fotos van al fondo. Cerca de una punta, en vez de moverse, se estira. El número de una medida puesta también gana.
  * Si ok es falso, lo de encima la tapa del todo y no hay dónde tocarla.
  */
 export function dondeTocar(e: Trazo, els: Trazo[], k: number): { p: P; ok: boolean } {
-  const c = caja({ ...e, m: 0 }), centro: P = [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], pz = cerrado(e), foto = e.t === "foto", q = puntos(e), lugar = els.findIndex((x) => x.id === e.id), area = pz ? areaDe(e) : 0;
+  const c = caja({ ...e, m: 0 }), centro: P = [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], pz = cerrado(e), foto = e.t === "foto", suelto = e.t === "nota" || e.t === "sello", q = suelto ? [] : puntos(e), lugar = els.findIndex((x) => x.id === e.id), area = pz ? areaDe(e) : 0;
   const rejilla: P[] = [], linea: P[] = [];
-  if (pz || foto || e.t === "nota") for (let i = 1; i < 14; i++) for (let j = 1; j < 14; j++) { const p: P = [c[0] + ((c[2] - c[0]) * i) / 14, c[1] + ((c[3] - c[1]) * j) / 14]; if (!pz || dentro(q, p)) rejilla.push(p); }
-  if (!foto && e.t !== "nota") for (let i = pz ? 0 : 1; i < q.length; i++) for (const t of [0.25, 0.5, 0.75]) { const a = q[(i || q.length) - 1], b = q[i]; linea.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  if (pz || foto || suelto) for (let i = 1; i < 14; i++) for (let j = 1; j < 14; j++) { const p: P = [c[0] + ((c[2] - c[0]) * i) / 14, c[1] + ((c[3] - c[1]) * j) / 14]; if (pz ? dentro(q, p) : !suelto || !distancia(e, p)) rejilla.push(p); }
+  if (!foto && !suelto) for (let i = pz ? 0 : 1; i < q.length; i++) for (const t of [0.25, 0.5, 0.75]) { const a = q[(i || q.length) - 1], b = q[i]; linea.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
   const otros = els.filter((x) => x.id !== e.id && x.t !== "foto"), asas = asasDe(e, 30 / k), radio = 18 / k, holgado = 40 / k;
   const tapan = els.filter((x, i) => x.id !== e.id && (cerrado(x) ? !x.fijo && (foto || (pz && (areaDe(x) < area || (areaDe(x) === area && i < lugar)))) : foto && x.t === "foto" && i > lugar)).map(puntos);
-  const medio = foto || e.t === "nota" ? centro : q.length > 2 ? q[Math.floor(q.length / 2)] : linea[1] ?? q[0];
+  const numeros = puestasDe(els).filter((x) => x.id !== e.id).map((x) => letrero(x.l, separado(x) / k)), aNumero = (p: P) => Math.min(Infinity, ...numeros.map((t) => { const r = (-t.giro * Math.PI) / 180, x = p[0] - t.x, y = p[1] - t.y; return Math.hypot(Math.max(0, Math.abs(x * Math.cos(r) - y * Math.sin(r)) - 32 / k), Math.max(0, Math.abs(x * Math.sin(r) + y * Math.cos(r)) - 17 / k)); }));
+  const medio = foto || suelto ? centro : q.length > 2 ? q[Math.floor(q.length / 2)] : linea[1] ?? q[0];
   let mejor = pz ? centro : medio, max = -Infinity, ok = false;
   const prueba = (p: P, valor: number, sirve = true) => { if (Number(sirve) * 1e6 + valor > max) { max = Number(sirve) * 1e6 + valor; mejor = p; ok = sirve; } };
   for (const p of pz ? [...rejilla, ...linea] : [medio, ...rejilla, ...linea]) {
-    const rival = Math.min(Infinity, ...otros.map((x) => distancia(x, p))), punta = Math.min(Infinity, ...asas.map((a) => Math.hypot(a.p[0] - p[0], a.p[1] - p[1])));
+    const rival = Math.min(aNumero(p), ...otros.map((x) => distancia(x, p))), punta = Math.min(Infinity, ...asas.map((a) => Math.hypot(a.p[0] - p[0], a.p[1] - p[1])));
     if (pz) {
       const suyo = distancia({ ...e, m: 0 }, p), hondo = Math.min(suyo, rival);
       // Bien adentro, donde no llega ninguna línea; si no cabe, sobre su propio borde

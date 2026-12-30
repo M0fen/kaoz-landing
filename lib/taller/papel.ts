@@ -1,6 +1,7 @@
 // Cómo se reparte un molde en hojas y cuánto encoge la impresora. Todo en milímetros.
-import type { PiezaMedida } from "./cotas";
+import type { Lado, PiezaMedida } from "./cotas";
 import type { Molde } from "./datos";
+import type { Puesta } from "./medir";
 import type { P } from "./trazos";
 
 /** w y h son la hoja; mx y my, lo que se deja libre a cada lado porque la impresora no llega. Con rollo, el largo sale del molde. */
@@ -106,14 +107,14 @@ export function repartir(m: { ancho: number; alto: number }, u: Huella, papel: P
 }
 
 /** El molde y sus medidas como van en el papel. Si gasta menos hojas acostado, los dos dan un cuarto de vuelta y los números se siguen leyendo derechos. */
-export function comoVa(m: Molde, piezas: PiezaMedida[], girado: boolean): { molde: Molde; piezas: PiezaMedida[]; origen: P } {
+export function comoVa(m: Molde, piezas: PiezaMedida[], girado: boolean, puestas: Puesta[] = []): { molde: Molde; piezas: PiezaMedida[]; puestas: Puesta[]; origen: P } {
   const cab = m.svg.match(/<svg[^>]*>/)?.[0] ?? "", [ox, oy] = (cab.match(/viewBox="([^"]+)"/)?.[1] ?? "0 0").split(/[\s,]+/).map(Number);
-  if (!girado) return { molde: m, piezas, origen: [ox, oy] };
-  const dentro = m.svg.slice(m.svg.indexOf(cab) + cab.length).replace(/<\/svg>\s*$/, ""), va = ([x, y]: P): P => [m.alto - (y - oy), x - ox], dir = ([x, y]: P): P => [-y, x];
+  if (!girado) return { molde: m, piezas, puestas, origen: [ox, oy] };
+  const dentro = m.svg.slice(m.svg.indexOf(cab) + cab.length).replace(/<\/svg>\s*$/, ""), va = ([x, y]: P): P => [m.alto - (y - oy), x - ox], dir = ([x, y]: P): P => [-y, x], lado = (l: Lado): Lado => ({ ...l, p: l.p.map(va), c: va(l.c), u: dir(l.u), n: dir(l.n) });
   const raiz = cab.replace(/\swidth="[^"]*"/, ` width="${m.alto}"`).replace(/\sheight="[^"]*"/, ` height="${m.ancho}"`).replace(/viewBox="[^"]*"/, `viewBox="0 0 ${m.alto} ${m.ancho}"`);
   return {
     molde: { ...m, ancho: m.alto, alto: m.ancho, svg: `${raiz}<g transform="translate(${m.alto} 0) rotate(90) translate(${-ox} ${-oy})">${dentro}</g></svg>` },
-    piezas: piezas.map((p) => ({ ...p, sitio: va(p.sitio), lados: p.lados.map((l) => ({ ...l, p: l.p.map(va), c: va(l.c), u: dir(l.u), n: dir(l.n) })) })), origen: [0, 0],
+    piezas: piezas.map((p) => ({ ...p, sitio: va(p.sitio), lados: p.lados.map(lado) })), puestas: puestas.map((p) => ({ ...p, l: lado(p.l) })), origen: [0, 0],
   };
 }
 

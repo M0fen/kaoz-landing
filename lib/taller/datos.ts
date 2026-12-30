@@ -52,20 +52,25 @@ export function docValido(v: unknown): Doc {
       return { id: id(o.id), nombre: txt(o.nombre, 40) || "Sin nombre", diseno: txt(o.diseno, 20), perfil: txt(o.perfil, 40), o: op, sa: Math.min(30, Math.max(0, Number(o.sa) || 0)), fecha: txt(o.fecha, 40) };
     }).filter((g) => DISENOS.some((d) => d.id === g.diseno)),
     dibujos: lista(x.dibujos).slice(0, 80).map((d) => ({ id: id(obj(d).id), nombre: txt(obj(d).nombre, 40) || "Sin nombre", fecha: txt(obj(d).fecha, 40) })),
-    biblioteca: lista(x.biblioteca).slice(0, 60).map((b) => ({ id: id(obj(b).id), nombre: txt(obj(b).nombre, 40) || "Pieza", els: lista(obj(b).els).slice(0, 300).map(trazoValido).filter((e) => e.t !== "foto" && e.p.length >= 2) })).filter((b) => b.els.length > 0),
+    biblioteca: lista(x.biblioteca).slice(0, 60).map((b) => ({ id: id(obj(b).id), nombre: txt(obj(b).nombre, 40) || "Pieza", els: lista(obj(b).els).slice(0, 300).map(trazoValido).filter((e) => e.t !== "foto" && e.f !== "medida" && e.p.length >= (e.t === "sello" ? 4 : 2)) })).filter((b) => b.els.length > 0),
   };
 }
 
 /** Un molde listo para dibujar o imprimir: SVG en milímetros. */
 export type Molde = { nombre: string; svg: string; ancho: number; alto: number };
-/** Lo que se dibuja en la mesa. p son coordenadas en mm; en foto y elipse, p = [x, y, ancho, alto]. */
+/** Lo que se dibuja en la mesa. p son coordenadas en mm; en foto, elipse y sello, p = [x, y, ancho, alto]. */
 export type Trazo = {
-  id: string; t: "trazo" | "linea" | "curva" | "nota" | "pieza" | "elipse" | "foto"; p: number[]; c: string;
-  g?: boolean; s?: string; w?: number; m?: number; o?: number; f?: "hilo" | "piquete"; fijo?: boolean;
+  id: string; t: "trazo" | "linea" | "curva" | "nota" | "pieza" | "elipse" | "foto" | "sello"; p: number[]; c: string;
+  /** f «medida»: con dos puntos, lo que hay entre ellos; con uno, lo que mide el lado que pasa por ahí. */
+  g?: boolean; s?: string; w?: number; m?: number; o?: number; f?: "hilo" | "piquete" | "medida"; fijo?: boolean;
   /** Alto de la letra de una nota, en mm (5 si no dice). */
   z?: number;
+  /** Cuánto está girado, en grados a la derecha: una nota, desde donde empieza su texto; un sello, desde su centro. */
+  a?: number;
   /** Grupo: los elementos con el mismo k son una sola pieza con sus marcas (así llegan los moldes base al volverse editables). */
   k?: string;
+  /** En una línea o pieza editada punto por punto, qué lugares de p son puntos suyos: n, donde quiebra; v, por donde pasa en curva. Los demás solo dibujan la curva. */
+  n?: number[]; v?: number[];
 };
 /** Ficha técnica de la prenda: se guarda con su dibujo. */
 export type FilaFicha = { que: string; cuanto: string; unidad: string; precio: string };
@@ -82,14 +87,22 @@ export function fichaValida(v: unknown): FichaDatos | undefined {
   };
 }
 
+/** Los puntos marcados solo sirven si van en orden, no se repiten y caben en p. En una línea, el primero y el último quiebran siempre. */
+function marcados(t: Trazo["t"], n: unknown, v: unknown, total: number): Pick<Trazo, "n" | "v"> {
+  if ((t !== "linea" && t !== "pieza") || !Array.isArray(n) || !Array.isArray(v) || n.length + v.length < 2 || n.length + v.length > total) return {};
+  const orden = (q: unknown[]): q is number[] => q.every((x, i) => Number.isInteger(x) && (x as number) >= 0 && (x as number) < total && (!i || (x as number) > (q[i - 1] as number)));
+  return orden(n) && orden(v) && !v.some((x) => n.includes(x)) && (t === "pieza" || (n[0] === 0 && n.at(-1) === total - 1)) ? { n, v } : {};
+}
+
 function trazoValido(e: unknown): Trazo {
-  const o = obj(e), t = (["trazo", "linea", "curva", "nota", "pieza", "elipse", "foto"] as const).find((k) => k === o.t) ?? "trazo";
+  const o = obj(e), t = (["trazo", "linea", "curva", "nota", "pieza", "elipse", "foto", "sello"] as const).find((k) => k === o.t) ?? "trazo";
   const foto = t === "foto" && typeof o.s === "string" && /^data:image\/(jpeg|png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(o.s) && o.s.length < 1_600_000 ? o.s : "";
   const n = (v: unknown, min: number, max: number) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Number(v))) : undefined);
+  const p = lista(o.p).slice(0, 6000).map((v) => Math.round(Number(v) * 10) / 10).filter(Number.isFinite), a = t === "nota" || t === "sello" ? n(o.a, -360, 360) : 0;
   return {
-    id: id(o.id), t, p: lista(o.p).slice(0, 6000).map((v) => Math.round(Number(v) * 10) / 10).filter(Number.isFinite), c: /^#[0-9a-f]{6}$/i.test(String(o.c)) ? String(o.c) : "#111111",
+    id: id(o.id), t, p, c: /^#[0-9a-f]{6}$/i.test(String(o.c)) ? String(o.c) : "#111111",
     ...(o.g === true ? { g: true } : {}), ...(t === "nota" ? { s: txt(o.s, 300), ...(n(o.z, 3, 40) ? { z: n(o.z, 3, 40) } : {}) } : {}), ...(foto ? { s: foto } : {}), ...(o.fijo === true ? { fijo: true } : {}), ...(typeof o.k === "string" && /^[\w-]{1,24}$/.test(o.k) ? { k: o.k } : {}),
-    ...(o.f === "hilo" || o.f === "piquete" ? { f: o.f } : {}), ...(n(o.w, 1, 3) ? { w: n(o.w, 1, 3) } : {}), ...(n(o.m, 0, 40) ? { m: n(o.m, 0, 40) } : {}), ...(n(o.o, 0.1, 1) !== undefined && t === "foto" ? { o: n(o.o, 0.1, 1) } : {}),
+    ...(o.f === "hilo" || o.f === "piquete" || (o.f === "medida" && t === "linea" && (p.length === 2 || p.length === 4)) ? { f: o.f } : {}), ...(a ? { a } : {}), ...marcados(t, o.n, o.v, p.length / 2), ...(n(o.w, 1, 3) ? { w: n(o.w, 1, 3) } : {}), ...(n(o.m, 0, 40) ? { m: n(o.m, 0, 40) } : {}), ...(n(o.o, 0.1, 1) !== undefined && t === "foto" ? { o: n(o.o, 0.1, 1) } : {}),
   };
 }
 
@@ -99,7 +112,7 @@ export function dibujoValido(v: unknown): Dibujo {
   return {
     ...(ficha ? { ficha } : {}),
     nombre: txt(x.nombre, 40) || "Sin nombre",
-    elementos: lista(x.elementos).slice(0, 4000).map(trazoValido).filter((e) => e.p.length >= 2 && (e.t !== "foto" || (e.s && e.p.length === 4))),
+    elementos: lista(x.elementos).slice(0, 4000).map(trazoValido).filter((e) => e.p.length >= 2 && (e.t !== "foto" || (e.s && e.p.length === 4)) && (e.t !== "sello" || e.p.length === 4)),
     base: svg && svg.length < 3_000_000 && !/<script|\son\w+=|javascript:/i.test(svg) ? { nombre: txt(b.nombre, 80), svg, ancho: Number(b.ancho) || 1000, alto: Number(b.alto) || 1000 } : null,
   };
 }
