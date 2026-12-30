@@ -6,7 +6,8 @@ import { KICK, REDES, SITIO_URL } from "@/lib/config";
 import { leerContenido, pesos, type Contenido, type Pieza } from "@/lib/contenido";
 import { Fragment } from "react";
 import { ALIADOS, CLIPS, ENCARGO, LOOKS, NOCHE, NOCHE_FILA_1, PORTADA, type Foto } from "@/lib/cromo";
-import { BotonRunner, EstadoTaller, MediaTaller, PastillaEnVivo } from "@/components/sitio/Interactivos";
+import { Encabezado } from "@/components/sitio/Encabezado";
+import { BotonRunner, EstadoTaller, MediaTaller } from "@/components/sitio/Interactivos";
 import { BotonFoto, Visor } from "@/components/sitio/Visor";
 import { FormularioEncargo } from "@/components/sitio/Encargo";
 
@@ -41,13 +42,19 @@ const datosEstructurados = {
 
 export default async function Home() {
   const c = await leerContenido();
+  const enlaces = [
+    { id: "en-vivo", texto: "En vivo" },
+    ...(c.sobre.texto ? [{ id: "sobre", texto: "La diseñadora" }] : []),
+    { id: "cromo", texto: "Cromo" },
+    ...(c.piezas.length > 0 ? [{ id: "piezas", texto: "Piezas" }] : []),
+    { id: "encargos", texto: "Encargos" },
+  ];
   return (
     <>
-      <div className="hilo-progreso" aria-hidden="true" />
       <a href="#contenido" className="sr-only bg-tiza px-4 py-3 text-sm font-semibold text-noche focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60]">
         Ir al contenido
       </a>
-      <Encabezado piezas={c.piezas.length > 0} />
+      <Encabezado enlaces={enlaces} whatsapp={REDES.whatsapp.url(c.encargos.mensaje)} />
       <main id="contenido">
         <Portada fotos={c.portada.length ? c.portada : PORTADA} />
         <Taller anuncio={c.anuncio} horario={c.horario} />
@@ -61,28 +68,6 @@ export default async function Home() {
       <Analytics />
       <SpeedInsights />
     </>
-  );
-}
-
-function Encabezado({ piezas }: { piezas: boolean }) {
-  return (
-    <header className="absolute inset-x-0 top-0 z-30">
-      <div className="flex items-center justify-between px-5 py-5 md:px-10 md:py-7">
-        <a href="#" aria-label="Doble Eme, inicio" className="-m-2 p-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/marca/mark-blanco.svg" alt="" width={54} height={36} className="h-8 w-auto md:h-9" />
-        </a>
-        <nav aria-label="Secciones" className="flex items-center gap-8">
-          <ul className="hidden gap-8 text-[15px] font-medium md:flex">
-            <li><a className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-[0.3em]" href="#en-vivo">En vivo</a></li>
-            <li><a className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-[0.3em]" href="#cromo">Cromo</a></li>
-            {piezas && <li><a className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-[0.3em]" href="#piezas">Piezas</a></li>}
-            <li><a className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-[0.3em]" href="#encargos">Encargos</a></li>
-          </ul>
-          <PastillaEnVivo />
-        </nav>
-      </div>
-    </header>
   );
 }
 
@@ -104,7 +89,8 @@ function Portada({ fotos }: { fotos: Foto[] }) {
           </div>
         ))}
       </div>
-      <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-noche/60 to-transparent" />
+      {/* El menú se lee sobre cualquier foto que ella suba, también una clara */}
+      <div className="absolute inset-x-0 top-0 h-48 bg-[linear-gradient(rgb(0_0_0/.66),rgb(0_0_0/.6)_80px,transparent)]" />
       <div className="absolute inset-x-0 bottom-0 h-[70%] bg-gradient-to-t from-noche via-noche/60 to-transparent" />
 
       <div className="relative flex h-full flex-col justify-end px-5 pb-8 md:px-10 md:pb-10">
@@ -131,7 +117,7 @@ function Portada({ fotos }: { fotos: Foto[] }) {
 
 function Taller({ anuncio, horario }: Pick<Contenido, "anuncio" | "horario">) {
   return (
-    <section id="en-vivo" className="picos seccion-roja relative z-10 -mt-px scroll-mt-0 bg-rojo text-noche" aria-labelledby="t-envivo">
+    <section id="en-vivo" className="picos seccion-roja relative z-10 -mt-px scroll-mt-16 bg-rojo text-noche md:scroll-mt-[72px]" aria-labelledby="t-envivo">
       <div className="mx-auto grid max-w-[1320px] gap-14 px-5 py-24 md:px-10 md:py-32 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-20">
         <div>
           <h2 id="t-envivo" className="gotica tejer-al-ver text-[17vw] leading-[0.84] sm:text-8xl sm:leading-[0.84] lg:text-[8.5rem]">

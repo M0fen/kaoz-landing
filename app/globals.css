@@ -47,6 +47,54 @@ html:has(.mesa-taller) body {
     touch-action: pan-y pinch-zoom;
   }
 }
+/* Una barra que sigue más allá de lo que se ve se desvanece por ese lado; si todo cabe, no cambia nada */
+@property --antes {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --sigue {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.corre-x {
+  scroll-padding: 56px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(236 235 232 / 0.4) transparent;
+}
+@supports (animation-timeline: scroll()) {
+  .corre-x {
+    --hacia: to right;
+    -webkit-mask-image: linear-gradient(var(--hacia), #0000, #000 var(--antes) calc(100% - var(--sigue)), #0000);
+    mask-image: linear-gradient(var(--hacia), #0000, #000 var(--antes) calc(100% - var(--sigue)), #0000);
+    animation: orillas linear both;
+    animation-timeline: scroll(self inline);
+  }
+  @media (min-width: 64rem) {
+    .corre-x.lg\:corre-y {
+      --hacia: to bottom;
+      animation-timeline: scroll(self block);
+    }
+  }
+}
+@keyframes orillas {
+  0% { --antes: 0px; --sigue: 40px; }
+  8%, 92% { --antes: 32px; --sigue: 40px; }
+  100% { --antes: 32px; --sigue: 0px; }
+}
+/* Menú de herramientas de la mesa: con mouse los botones van más bajos, y en un portátil se ve completo hasta la Ficha técnica */
+@media (min-width: 64rem) and (max-height: 62rem) and (pointer: fine) {
+  .herramientas > button,
+  .herramientas .campo {
+    min-height: 2.125rem;
+    padding-block: 0;
+  }
+  .herramientas [data-guia="colores"] > * {
+    height: 2.125rem;
+    width: 2.25rem;
+  }
+}
 
 ::selection {
   background: var(--color-rojo);
@@ -82,6 +130,19 @@ html:has(.mesa-taller) body {
   }
   .enlace:hover {
     text-decoration-color: currentColor;
+  }
+
+  /* Enlaces de la barra: la sección en la que va queda subrayada con el hilo rojo */
+  .enlace-barra {
+    text-decoration: underline 2px transparent;
+    text-underline-offset: 0.5em;
+    transition: text-decoration-color 0.2s;
+  }
+  .enlace-barra:hover {
+    text-decoration-color: currentColor;
+  }
+  .enlace-barra[aria-current] {
+    text-decoration-color: var(--color-rojo);
   }
 
   .boton-claro,
@@ -161,6 +222,36 @@ html:has(.mesa-taller) body {
     animation: aparece 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
     animation-delay: var(--retardo, 0ms);
   }
+}
+
+/* Menú del celular: una tela roja, cortada con tijera de picos, que cae desde arriba */
+dialog.menu {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  max-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #000;
+}
+dialog.menu::backdrop {
+  background: rgb(0 0 0 / 0.75);
+}
+html:has(dialog.menu[open]) {
+  overflow: hidden;
+}
+.menu-tela {
+  --mascara: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 26px 100% repeat-x;
+  padding-bottom: 34px;
+  background: var(--color-rojo);
+  -webkit-mask: var(--mascara);
+  mask: var(--mascara);
 }
 
 /* Visor de fotos */
@@ -252,6 +343,32 @@ html:has(dialog.visor[open]) {
     animation-delay: var(--retardo, 0ms);
   }
 
+  dialog.menu,
+  dialog.menu::backdrop {
+    transition-property: transform, opacity, overlay, display;
+    transition-duration: 0.35s;
+    transition-timing-function: cubic-bezier(0.6, 0, 0.3, 1);
+    transition-behavior: allow-discrete;
+  }
+  dialog.menu:not([open]) {
+    transform: translateY(-100%);
+  }
+  dialog.menu:not([open])::backdrop {
+    opacity: 0;
+  }
+  @starting-style {
+    dialog.menu[open] {
+      transform: translateY(-100%);
+    }
+    dialog.menu[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  .menu .tejer,
+  .menu .tejer::after {
+    animation-duration: 0.42s;
+  }
+
   @supports (animation-timeline: view()) {
     /* Los títulos se tejen al entrar en pantalla */
     .tejer-al-ver {
@@ -286,12 +403,11 @@ html:has(dialog.visor[open]) {
   }
 
   @supports (animation-timeline: scroll()) {
-    /* El hilo rojo de arriba avanza con la lectura */
+    /* El hilo rojo del borde de la barra avanza con la lectura */
     .hilo-progreso {
       display: block;
-      position: fixed;
-      inset: 0 0 auto 0;
-      z-index: 40;
+      position: absolute;
+      inset: auto 0 0;
       height: 3px;
       background: var(--color-rojo);
       transform: scaleX(0);

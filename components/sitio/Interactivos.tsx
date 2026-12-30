@@ -49,11 +49,11 @@ export function PastillaEnVivo() {
       href={KICK.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex h-11 items-center gap-2.5 bg-rojo px-4 text-[15px] font-semibold text-noche"
-      aria-label={e.espectadores > 0 ? `En vivo en Kick, ${personas(e.espectadores)} viendo` : "En vivo en Kick"}
+      className="inline-flex h-11 items-center gap-2.5 whitespace-nowrap bg-rojo px-4 text-[15px] font-semibold text-noche"
+      aria-label={e.espectadores > 0 ? `Ver en vivo en Kick, ${personas(e.espectadores)} viendo` : "Ver en vivo en Kick"}
     >
       <span className="late h-2 w-2 rounded-full bg-noche" />
-      En vivo
+      Ver en vivo
     </a>
   );
 }

@@ -754,7 +754,7 @@ export function Mesa({ id: idInicial, inicial, traeBase, doc: docInicial, nube, 
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div role="toolbar" aria-label="Herramientas" className="corre-x lg:corre-y flex shrink-0 gap-1 overflow-x-auto border-b border-tiza/20 p-2 lg:grid lg:w-60 lg:grid-cols-2 lg:content-start lg:overflow-y-auto lg:border-b-0 lg:border-r">
+        <div role="toolbar" aria-label="Herramientas" className="herramientas corre-x lg:corre-y flex shrink-0 gap-1 overflow-x-auto border-b border-tiza/20 p-2 lg:grid lg:w-60 lg:grid-cols-2 lg:content-start lg:overflow-y-auto lg:border-b-0 lg:border-r">
           {HERRAMIENTAS.map(([k, t]) => (
             <button key={k} type="button" data-guia={`h-${k}`} aria-pressed={herr === k} className={`${BOTON} ${herr === k ? "bg-rojo text-black" : "hover:bg-tiza/10"}`} onClick={() => elegir(k)}>{t}</button>
           ))}
