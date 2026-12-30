@@ -75,7 +75,7 @@ export function Encabezado({ enlaces, whatsapp }: { enlaces: Enlace[]; whatsapp:
               type="button"
               className="-ml-px inline-flex h-11 cursor-pointer items-center border border-tiza/40 px-4 text-[15px] font-semibold md:hidden"
               aria-haspopup="dialog"
-              aria-controls="menu"
+              aria-controls="menu-celular"
               onClick={() => menu.current?.showModal()}
             >
               Menú
@@ -85,7 +85,7 @@ export function Encabezado({ enlaces, whatsapp }: { enlaces: Enlace[]; whatsapp:
         <div className="hilo-progreso" aria-hidden="true" />
       </header>
 
-      <dialog ref={menu} id="menu" className="menu seccion-roja" aria-label="Menú" onClick={(e) => e.target === e.currentTarget && cerrar()}>
+      <dialog ref={menu} id="menu-celular" className="menu-celular seccion-roja" aria-label="Menú" onClick={(e) => e.target === e.currentTarget && cerrar()}>
         <div className="menu-tela">
           <div className={fila}>
             {/* eslint-disable-next-line @next/next/no-img-element */}

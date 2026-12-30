@@ -17,13 +17,14 @@ const FORMATOS = [
   { nombre: "Partida", que: "Juego, para bajar la aguja un rato." },
 ];
 
-// Composición del lookbook en la retícula de 12 columnas
+// Composición del lookbook en la retícula de 12 columnas. Con --r (ancho / alto) cada foto guarda su lugar antes de cargar:
+// si no, la página crecía mientras uno bajaba y el menú dejaba Encargos corrido
 const DISPOSICION = [
   { celda: "col-span-2 md:col-span-7", sizes: "(min-width: 768px) 58vw, 100vw", recorte: "" },
-  { celda: "md:col-span-5 md:self-end", sizes: "(min-width: 768px) 42vw, 50vw", recorte: "aspect-[3/4] md:aspect-auto" },
-  { celda: "md:col-span-4", sizes: "(min-width: 768px) 33vw, 50vw", recorte: "aspect-[3/4] md:aspect-auto" },
-  { celda: "md:col-span-4", sizes: "(min-width: 768px) 33vw, 50vw", recorte: "aspect-[3/4] md:aspect-auto" },
-  { celda: "md:col-span-4", sizes: "(min-width: 768px) 33vw, 50vw", recorte: "aspect-[3/4] md:aspect-auto" },
+  { celda: "md:col-span-5 md:self-end", sizes: "(min-width: 768px) 42vw, 50vw", recorte: "aspect-[3/4] md:[aspect-ratio:auto_var(--r)]" },
+  { celda: "md:col-span-4", sizes: "(min-width: 768px) 33vw, 50vw", recorte: "aspect-[3/4] md:[aspect-ratio:auto_var(--r)]" },
+  { celda: "md:col-span-4", sizes: "(min-width: 768px) 33vw, 50vw", recorte: "aspect-[3/4] md:[aspect-ratio:auto_var(--r)]" },
+  { celda: "md:col-span-4", sizes: "(min-width: 768px) 33vw, 50vw", recorte: "aspect-[3/4] md:[aspect-ratio:auto_var(--r)]" },
 ];
 
 export const revalidate = 300;
@@ -214,7 +215,7 @@ function Cromo({ looks }: { looks: Foto[] }) {
           {looks.map((foto, i) => {
             const d = DISPOSICION[Math.min(i, DISPOSICION.length - 1)];
             return (
-            <li key={foto.src} className={d.celda}>
+            <li key={foto.src} className={d.celda} style={{ "--r": foto.w / foto.h } as CSSProperties}>
               <figure>
                 <BotonFoto grupo="looks" i={i} className="cortar-al-ver">
                   <Image
@@ -252,7 +253,7 @@ function Cromo({ looks }: { looks: Foto[] }) {
                     width={foto.w}
                     height={foto.h}
                     sizes="(min-width: 768px) 30vw, 50vw"
-                    className={`h-auto w-full bg-[#111] object-cover ${i === 0 ? "" : "aspect-[4/5] md:aspect-auto"}`}
+                    className={`h-auto w-full bg-[#111] object-cover ${i === 0 ? "" : "aspect-[4/5] md:[aspect-ratio:auto_var(--r)]"}`}
                   />
                 </BotonFoto>
               </li>

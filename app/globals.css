@@ -225,7 +225,7 @@ html:has(.mesa-taller) body {
 }
 
 /* Menú del celular: una tela roja, cortada con tijera de picos, que cae desde arriba */
-dialog.menu {
+dialog.menu-celular {
   position: fixed;
   inset: 0 0 auto;
   z-index: 60;
@@ -240,10 +240,13 @@ dialog.menu {
   background: none;
   color: #000;
 }
-dialog.menu::backdrop {
+dialog.menu-celular::backdrop {
   background: rgb(0 0 0 / 0.75);
 }
-html:has(dialog.menu[open]) {
+dialog.menu-celular:not([open]) {
+  display: none;
+}
+html:has(dialog.menu-celular[open]) {
   overflow: hidden;
 }
 .menu-tela {
@@ -343,29 +346,29 @@ html:has(dialog.visor[open]) {
     animation-delay: var(--retardo, 0ms);
   }
 
-  dialog.menu,
-  dialog.menu::backdrop {
+  dialog.menu-celular,
+  dialog.menu-celular::backdrop {
     transition-property: transform, opacity, overlay, display;
     transition-duration: 0.35s;
     transition-timing-function: cubic-bezier(0.6, 0, 0.3, 1);
     transition-behavior: allow-discrete;
   }
-  dialog.menu:not([open]) {
+  dialog.menu-celular:not([open]) {
     transform: translateY(-100%);
   }
-  dialog.menu:not([open])::backdrop {
+  dialog.menu-celular:not([open])::backdrop {
     opacity: 0;
   }
   @starting-style {
-    dialog.menu[open] {
+    dialog.menu-celular[open] {
       transform: translateY(-100%);
     }
-    dialog.menu[open]::backdrop {
+    dialog.menu-celular[open]::backdrop {
       opacity: 0;
     }
   }
-  .menu .tejer,
-  .menu .tejer::after {
+  .menu-celular .tejer,
+  .menu-celular .tejer::after {
     animation-duration: 0.42s;
   }
 
